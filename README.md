@@ -62,3 +62,23 @@ cd frontend
 npm install
 npm run dev            # runs on http://localhost:5173
 ```
+
+## Testing
+
+With the backend running:
+
+```bash
+cd backend
+npm run test:api
+```
+
+See [docs/TESTING.md](docs/TESTING.md) for the Postman collection and full test cases.
+
+## Progress
+
+- [x] Initial backend setup (Express server)
+- [x] Database setup (MySQL `conversations` table)
+- [x] Folder structure and server refactoring (routes, controllers, error handling)
+- [ ] POST API with Gemini integration
+- [ ] GET API for saved conversations
+- [ ] Frontend connected to the backend

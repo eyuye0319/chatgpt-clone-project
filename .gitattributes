@@ -1,0 +1,8 @@
+# Normalize line endings so Windows and macOS/Linux contributors stay consistent
+* text=auto
+
+# Shell scripts must keep LF endings to run in Git Bash / Linux
+*.sh text eol=lf
+
+# Binary files
+*.png binary

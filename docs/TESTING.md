@@ -25,3 +25,18 @@ Each check prints `PASS` or `FAIL`. The script exits with code 1 if any check fa
 | 2 | `POST /api/chat/conversations` with `{ "question": "..." }`   | 200             | `success: true`                            |
 | 3 | `POST /api/chat/conversations` with broken JSON               | 400             | `"Invalid JSON in request body."`          |
 | 4 | `GET /api/hello` (route that does not exist)                  | 404             | `"Route not found: GET /api/hello"`        |
+
+## Test results
+
+### Step 3: Folder structure and routing (2026-11-16)
+
+Controllers return placeholder responses at this stage, so tests 1 and 2 only confirm that routing works.
+
+| # | Test                 | Expected | Result  |
+| - | -------------------- | -------- | ------- |
+| 1 | GET conversations    | 200      | ✅ Pass |
+| 2 | POST question        | 200      | ✅ Pass |
+| 3 | POST invalid JSON    | 400      | ✅ Pass |
+| 4 | Unknown route        | 404      | ✅ Pass |
+
+Tested with Postman, curl and `npm run test:api`.

@@ -1,0 +1,52 @@
+{
+  "info": {
+    "name": "ChatGPT Clone API",
+    "description": "Requests for testing the ChatGPT clone backend. Start the server with `npm run dev` first.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3777" }
+  ],
+  "item": [
+    {
+      "name": "Get all conversations",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/chat/conversations"
+      }
+    },
+    {
+      "name": "Ask a question",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"question\": \"What is a closure in JavaScript?\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/chat/conversations"
+      }
+    },
+    {
+      "name": "Invalid JSON body (expect 400)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{ \"question\": \"What is a closure }",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/chat/conversations"
+      }
+    },
+    {
+      "name": "Unknown route (expect 404)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/hello"
+      }
+    }
+  ]
+}

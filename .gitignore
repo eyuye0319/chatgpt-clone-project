@@ -1,0 +1,15 @@
+# Dependencies
+node_modules/
+
+# Environment variables (secrets: API keys, DB passwords)
+.env
+
+# Build output
+dist/
+
+# Logs
+*.log
+
+# OS / editor files
+.DS_Store
+Thumbs.db

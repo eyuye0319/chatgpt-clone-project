@@ -1,14 +1,19 @@
 {
   "name": "backend",
   "version": "1.0.0",
-  "description": "",
+  "description": "Express + MySQL + Gemini backend for the Evangadi ChatGPT clone",
   "main": "app.js",
   "scripts": {
     "start": "node app.js",
     "dev": "nodemon app.js"
   },
-  "keywords": [],
-  "author": "",
+  "keywords": [
+    "express",
+    "mysql",
+    "gemini",
+    "chatbot"
+  ],
+  "author": "eyuye0319",
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {

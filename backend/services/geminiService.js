@@ -22,4 +22,38 @@ Explain clearly and simply, as if teaching a university student.`;
 const getApiUrl = () =>
   `https://generativelanguage.googleapis.com/v1beta/models/${process.env.GEMINI_MODEL}:generateContent`;
 
-module.exports = { SYSTEM_INSTRUCTION, getApiUrl };
+/**
+ * Sends the conversation history + new question to Gemini.
+ * @param {Array<{role: string, content: string}>} history - previous messages from MySQL
+ * @param {string} question - the user's new question
+ * @returns {Promise<string>} the AI's answer text
+ */
+const generateAnswer = async (history, question) => {
+  // Convert our messages into Gemini's format ("assistant" → "model")
+  const contents = history.map((message) => ({
+    role: message.role === "assistant" ? "model" : "user",
+    parts: [{ text: message.content }],
+  }));
+
+  // Add the new question at the end
+  contents.push({ role: "user", parts: [{ text: question }] });
+
+  const response = await axios.post(
+    getApiUrl(),
+    {
+      systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
+      contents,
+    },
+    {
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": process.env.GEMINI_API_KEY, // key stays on the server
+      },
+      timeout: 60000, // give up after 60 seconds
+    }
+  );
+
+  return response.data;
+};
+
+module.exports = { generateAnswer };

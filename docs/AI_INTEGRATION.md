@@ -1,0 +1,67 @@
+# How the Gemini AI Integration Works
+
+The code lives in `backend/services/geminiService.js` and is called from `createConversation` in `backend/controllers/chatController.js`.
+
+## Request flow
+
+```
+POST /api/chat/conversations  { "question": "..." }
+  1. Validate the question (400 if missing, empty, not text or too long)
+  2. Load the last 10 messages from MySQL (context)
+  3. Send system instruction + history + question to Gemini
+  4. Save the question and the answer in MySQL
+  5. Return both messages (201)
+```
+
+## System instruction
+
+The system instruction is a set of hidden rules sent with every request. It is sent in its own `systemInstruction` field, separate from the chat messages, so the model treats it as its main rules rather than as part of the conversation.
+
+It tells the model to:
+
+- Only answer programming, software engineering, computer science and IT questions (including AI/ML, databases, networking, cybersecurity, cloud and DevOps).
+- Reply to any other question with exactly: *"I'm designed to help with programming, software engineering, computer science, and IT-related topics. Please ask me a technology-related question."*
+- Format answers in Markdown with labelled code blocks, which the frontend renders with `react-markdown`.
+
+## Conversation context
+
+Gemini is **stateless**: it does not remember earlier requests. To support follow-up questions such as "Why is that useful?", the backend sends recent history with every request:
+
+```json
+{
+  "systemInstruction": { "parts": [{ "text": "You ONLY answer questions about..." }] },
+  "contents": [
+    { "role": "user",  "parts": [{ "text": "What is a closure?" }] },
+    { "role": "model", "parts": [{ "text": "A closure is..." }] },
+    { "role": "user",  "parts": [{ "text": "Why is that useful?" }] }
+  ]
+}
+```
+
+- The database stores the AI's role as `assistant`; Gemini calls it `model`, so the service converts it.
+- Only the last 10 messages are sent, to keep requests fast and within free-tier limits.
+- History must start with a `user` message, so leading `assistant` messages are dropped.
+
+## Model selection and fallback
+
+| Setting                 | Value                   | Purpose                                     |
+| ----------------------- | ----------------------- | ------------------------------------------- |
+| `GEMINI_MODEL`          | `gemini-3.5-flash`      | Main model (free tier)                      |
+| `GEMINI_FALLBACK_MODEL` | `gemini-3.5-flash-lite` | Used when the main model is busy            |
+
+The models were chosen by testing which models the API key could actually use. Older models such as `gemini-2.5-flash` returned "no longer available to new users".
+
+If the main model returns **429** (rate limit), **500/503** (overloaded) or times out, the service retries once with the fallback model. Permanent errors, such as an invalid API key or a wrong model name, are not retried.
+
+## Error handling and security
+
+| Situation                 | Status | Message sent to the user                                          |
+| ------------------------- | ------ | ----------------------------------------------------------------- |
+| Invalid question          | 400    | Specific validation message                                       |
+| Gemini fails (both models) | 502    | "The AI service is not available right now. Please try again."    |
+| Database error            | 500    | "Something went wrong on the server. Please try again later."     |
+
+- The real error is only printed in the server terminal, never sent to the browser.
+- The API key is read from `backend/.env` and sent in the `x-goog-api-key` header. It never reaches the React frontend.
+- The answer is saved only after Gemini succeeds, so the database never has a question without an answer.
+- All SQL queries use `?` placeholders to prevent SQL injection.

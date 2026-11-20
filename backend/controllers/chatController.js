@@ -1,3 +1,5 @@
+const MAX_QUESTION_LENGTH = 4000; // protect against huge requests
+
 // GET /api/chat/conversations
 // Returns all saved messages (we'll add the real logic in Step 5)
 const getConversations = async (req, res) => {
@@ -8,12 +10,41 @@ const getConversations = async (req, res) => {
 };
 
 // POST /api/chat/conversations
-// Receives a question, asks Gemini, saves both messages (logic in Step 4)
 const createConversation = async (req, res) => {
+  // ---- 1. Validate the request ----
+  const question = req.body?.question;
+
+  if (question === undefined) {
+    return res
+      .status(400)
+      .json({ success: false, message: "Question is required." });
+  }
+
+  if (typeof question !== "string") {
+    return res
+      .status(400)
+      .json({ success: false, message: "Question must be text." });
+  }
+
+  const trimmedQuestion = question.trim();
+
+  if (trimmedQuestion === "") {
+    return res
+      .status(400)
+      .json({ success: false, message: "Question cannot be empty." });
+  }
+
+  if (trimmedQuestion.length > MAX_QUESTION_LENGTH) {
+    return res.status(400).json({
+      success: false,
+      message: `Question is too long (maximum ${MAX_QUESTION_LENGTH} characters).`,
+    });
+  }
+
   res.status(200).json({
     success: true,
-    message: "POST conversations route works (logic coming soon)",
-    receivedBody: req.body, // temporary: lets us see what Postman sent
+    message: "Question is valid (AI answer coming soon)",
+    question: trimmedQuestion,
   });
 };
 

@@ -22,9 +22,13 @@ Each check prints `PASS` or `FAIL`. The script exits with code 1 if any check fa
 | # | Request                                                       | Expected status | Expected response                          |
 | - | ------------------------------------------------------------- | --------------- | ------------------------------------------ |
 | 1 | `GET /api/chat/conversations`                                 | 200             | `success: true`                            |
-| 2 | `POST /api/chat/conversations` with `{ "question": "..." }`   | 200             | `success: true`                            |
+| 2 | `POST /api/chat/conversations` with `{ "question": "..." }`   | 201             | `userConversation` + `assistantConversation` |
 | 3 | `POST /api/chat/conversations` with broken JSON               | 400             | `"Invalid JSON in request body."`          |
 | 4 | `GET /api/hello` (route that does not exist)                  | 404             | `"Route not found: GET /api/hello"`        |
+| 5 | `POST` with `{}`                                              | 400             | `"Question is required."`                  |
+| 6 | `POST` with `{ "question": "   " }`                           | 400             | `"Question cannot be empty."`              |
+| 7 | `POST` with `{ "question": 123 }`                             | 400             | `"Question must be text."`                 |
+| 8 | `POST` with an off-topic question                             | 201             | Polite rejection message                   |
 
 ## Test results
 
@@ -40,3 +44,21 @@ Controllers return placeholder responses at this stage, so tests 1 and 2 only co
 | 4 | Unknown route        | 404      | ✅ Pass |
 
 Tested with Postman, curl and `npm run test:api`.
+
+### Step 4: POST API with Gemini (2026-11-19)
+
+| # | Question sent                                   | Expected                  | Result                                                   |
+| - | ----------------------------------------------- | ------------------------- | -------------------------------------------------------- |
+| 1 | "What is a closure in JavaScript?"              | 201, tech answer          | ✅ Markdown explanation with a JavaScript code example   |
+| 2 | "Why is that useful?" (follow-up)               | 201, uses context         | ✅ Explained why **closures** are useful                 |
+| 3 | "How does machine learning work?"               | 201, tech answer          | ✅ Answered                                              |
+| 4 | "Tell me about football"                        | 201, polite rejection     | ✅ Exact rejection message                               |
+| 5 | "What should I eat for dinner?"                 | 201, polite rejection     | ✅ Exact rejection message                               |
+| 6 | `{}`                                            | 400                       | ✅ "Question is required."                               |
+| 7 | `{ "question": "   " }`                         | 400                       | ✅ "Question cannot be empty."                           |
+| 8 | `{ "question": 123 }`                           | 400                       | ✅ "Question must be text."                              |
+| 9 | No request body                                 | 400                       | ✅ "Question is required."                               |
+
+- Every successful question created one `user` row and one `assistant` row in MySQL. Rejected (400) requests created no rows.
+- During testing, the main model returned "high demand" errors twice. The fallback model answered automatically both times.
+- `npm run test:api`: 7/7 checks passed.

@@ -8,7 +8,8 @@ FAILED=0
 check() {
   local name="$1" expected="$2"; shift 2
   local status
-  status=$(curl -s -o /dev/null -w "%{http_code}" "$@")
+  # -m 100: the AI can take a while to answer
+  status=$(curl -s -m 100 -o /dev/null -w "%{http_code}" "$@")
   if [ "$status" = "$expected" ]; then
     echo "PASS  $name ($status)"
   else
@@ -20,7 +21,7 @@ check() {
 check "GET conversations" 200 \
   "$BASE_URL/api/chat/conversations"
 
-check "POST question" 200 \
+check "POST question" 201 \
   -X POST "$BASE_URL/api/chat/conversations" \
   -H "Content-Type: application/json" \
   -d '{"question":"What is a closure in JavaScript?"}'

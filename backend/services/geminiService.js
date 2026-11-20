@@ -53,7 +53,19 @@ const generateAnswer = async (history, question) => {
     }
   );
 
-  return response.data;
+  // Gemini's answer is inside candidates[0].content.parts
+  const parts = response.data.candidates?.[0]?.content?.parts || [];
+  const answer = parts
+    .filter((part) => part.text && !part.thought) // skip internal "thinking" parts
+    .map((part) => part.text)
+    .join("")
+    .trim();
+
+  if (!answer) {
+    throw new Error("Gemini returned an empty response");
+  }
+
+  return answer;
 };
 
 module.exports = { generateAnswer };

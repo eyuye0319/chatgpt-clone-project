@@ -31,6 +31,21 @@ check "POST invalid JSON" 400 \
   -H "Content-Type: application/json" \
   -d '{"question": "broken'
 
+check "POST missing question" 400 \
+  -X POST "$BASE_URL/api/chat/conversations" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+
+check "POST empty question" 400 \
+  -X POST "$BASE_URL/api/chat/conversations" \
+  -H "Content-Type: application/json" \
+  -d '{"question":"   "}'
+
+check "POST non-text question" 400 \
+  -X POST "$BASE_URL/api/chat/conversations" \
+  -H "Content-Type: application/json" \
+  -d '{"question":123}'
+
 check "Unknown route" 404 \
   "$BASE_URL/api/hello"
 

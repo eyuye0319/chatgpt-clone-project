@@ -1,4 +1,5 @@
 const db = require("../config/db");
+const { generateAnswer } = require("../services/geminiService");
 
 const MAX_QUESTION_LENGTH = 4000; // protect against huge requests
 const HISTORY_LIMIT = 10; // how many previous messages to send as context
@@ -61,10 +62,29 @@ const createConversation = async (req, res) => {
     });
   }
 
+  // ---- 2. Load recent history (context for follow-up questions) ----
+  const history = await getRecentHistory();
+
+  // ---- 3. Ask Gemini ----
+  let answer;
+  try {
+    answer = await generateAnswer(history, trimmedQuestion);
+  } catch (error) {
+    // Log the real reason for the developer, send a safe message to the user
+    console.error(
+      "Gemini API error:",
+      error.response?.data?.error?.message || error.message
+    );
+    return res.status(502).json({
+      success: false,
+      message: "The AI service is not available right now. Please try again.",
+    });
+  }
+
   res.status(200).json({
     success: true,
-    message: "Question is valid (AI answer coming soon)",
-    question: trimmedQuestion,
+    message: "Answer generated (saving coming soon)",
+    answer,
   });
 };
 

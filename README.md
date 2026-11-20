@@ -25,6 +25,7 @@ chatgpt-clone/
 │   ├── config/db.js              # MySQL connection pool
 │   ├── routes/chatRoutes.js      # /api/chat routes
 │   ├── controllers/chatController.js
+│   ├── services/geminiService.js  # Gemini API calls + system instruction
 │   ├── middleware/errorHandler.js
 │   ├── db/schema.sql             # Database and table definition
 │   └── .env.example              # Template for environment variables
@@ -79,6 +80,6 @@ See [docs/TESTING.md](docs/TESTING.md) for the Postman collection and full test 
 - [x] Initial backend setup (Express server)
 - [x] Database setup (MySQL `conversations` table)
 - [x] Folder structure and server refactoring (routes, controllers, error handling)
-- [ ] POST API with Gemini integration
+- [x] POST API with Gemini integration ([how it works](docs/AI_INTEGRATION.md))
 - [ ] GET API for saved conversations
 - [ ] Frontend connected to the backend

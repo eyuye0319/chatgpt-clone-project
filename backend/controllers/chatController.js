@@ -81,10 +81,31 @@ const createConversation = async (req, res) => {
     });
   }
 
-  res.status(200).json({
+  // ---- 4. Save both messages (only after Gemini succeeded) ----
+  const [userResult] = await db.query(
+    "INSERT INTO conversations (role, content) VALUES (?, ?)",
+    ["user", trimmedQuestion]
+  );
+  const [assistantResult] = await db.query(
+    "INSERT INTO conversations (role, content) VALUES (?, ?)",
+    ["assistant", answer]
+  );
+
+  // ---- 5. Return both saved messages in the shape the frontend expects ----
+  res.status(201).json({
     success: true,
-    message: "Answer generated (saving coming soon)",
-    answer,
+    data: {
+      userConversation: {
+        id: userResult.insertId,
+        role: "user",
+        content: trimmedQuestion,
+      },
+      assistantConversation: {
+        id: assistantResult.insertId,
+        role: "assistant",
+        content: answer,
+      },
+    },
   });
 };
 

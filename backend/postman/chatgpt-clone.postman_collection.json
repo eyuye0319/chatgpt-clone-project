@@ -10,6 +10,28 @@
   "item": [
     {
       "name": "Get all conversations",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('Returns a conversations array', () => {",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.success).to.be.true;",
+              "  pm.expect(body.data.conversations).to.be.an('array');",
+              "});",
+              "pm.test('Each message has id, role and content', () => {",
+              "  pm.response.json().data.conversations.forEach((m) => {",
+              "    pm.expect(m).to.have.keys('id', 'role', 'content', 'created_at');",
+              "    pm.expect(['user', 'assistant']).to.include(m.role);",
+              "  });",
+              "});"
+            ]
+          }
+        }
+      ],
       "request": {
         "method": "GET",
         "url": "{{baseUrl}}/api/chat/conversations"

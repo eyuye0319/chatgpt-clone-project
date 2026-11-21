@@ -18,7 +18,21 @@ check() {
   fi
 }
 
+# Checks that the response body contains the given text
+check_body() {
+  local name="$1" expected_text="$2"; shift 2
+  if curl -s -m 100 "$@" | grep -q "$expected_text"; then
+    echo "PASS  $name"
+  else
+    echo "FAIL  $name (response did not contain $expected_text)"
+    FAILED=1
+  fi
+}
+
 check "GET conversations" 200 \
+  "$BASE_URL/api/chat/conversations"
+
+check_body "GET returns a conversations list" '"conversations":\[' \
   "$BASE_URL/api/chat/conversations"
 
 check "POST question" 201 \

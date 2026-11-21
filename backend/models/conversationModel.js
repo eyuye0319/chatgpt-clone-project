@@ -10,4 +10,14 @@ const findAll = async () => {
   return rows;
 };
 
-module.exports = { findAll };
+// Get the newest `limit` messages, returned oldest first
+const findRecent = async (limit) => {
+  // "?" is a placeholder: mysql2 inserts the value safely (no SQL injection)
+  const [rows] = await db.query(
+    "SELECT role, content FROM conversations ORDER BY id DESC LIMIT ?",
+    [limit]
+  );
+  return rows.reverse(); // newest-first → oldest-first
+};
+
+module.exports = { findAll, findRecent };

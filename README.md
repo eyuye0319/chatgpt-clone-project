@@ -21,15 +21,20 @@ The React frontend was provided by Evangadi Education. This project adds the bac
 ```
 chatgpt-clone/
 ├── backend/
-│   ├── app.js                    # Server entry point
-│   ├── config/db.js              # MySQL connection pool
-│   ├── routes/chatRoutes.js      # /api/chat routes
-│   ├── controllers/chatController.js
-│   ├── services/geminiService.js  # Gemini API calls + system instruction
-│   ├── middleware/errorHandler.js
-│   ├── db/schema.sql             # Database and table definition
-│   └── .env.example              # Template for environment variables
-└── frontend/                     # React app (provided by Evangadi)
+│   ├── app.js                         # Server entry point
+│   ├── config/db.js                   # MySQL connection pool
+│   ├── routes/chatRoutes.js           # /api/chat routes
+│   ├── controllers/chatController.js  # Request handling and validation
+│   ├── models/conversationModel.js    # All SQL queries
+│   ├── services/geminiService.js      # Gemini API calls + system instruction
+│   ├── middleware/errorHandler.js     # 404 and error responses
+│   ├── db/schema.sql                  # Database and table definition
+│   ├── db/clear-conversations.sql     # Empties the chat history
+│   ├── postman/                       # Postman collection with tests
+│   ├── scripts/test-api.sh            # Automated smoke tests
+│   └── .env.example                   # Template for environment variables
+├── docs/                              # API, AI integration and testing docs
+└── frontend/                          # React app (provided by Evangadi)
 ```
 
 ## API endpoints

@@ -1,4 +1,5 @@
 const db = require("../config/db");
+const Conversation = require("../models/conversationModel");
 const { generateAnswer } = require("../services/geminiService");
 
 const MAX_QUESTION_LENGTH = 4000; // protect against huge requests
@@ -24,9 +25,7 @@ const getRecentHistory = async () => {
 // GET /api/chat/conversations
 // Returns all saved messages, oldest first, so the chat reads top to bottom
 const getConversations = async (req, res) => {
-  const [conversations] = await db.query(
-    "SELECT id, role, content, created_at FROM conversations ORDER BY id ASC"
-  );
+  const conversations = await Conversation.findAll();
 
   res.status(200).json({
     success: true,

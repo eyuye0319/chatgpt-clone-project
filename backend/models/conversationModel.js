@@ -20,4 +20,13 @@ const findRecent = async (limit) => {
   return rows.reverse(); // newest-first → oldest-first
 };
 
-module.exports = { findAll, findRecent };
+// Save one message and return it with its new id
+const create = async (role, content) => {
+  const [result] = await db.query(
+    "INSERT INTO conversations (role, content) VALUES (?, ?)",
+    [role, content]
+  );
+  return { id: result.insertId, role, content };
+};
+
+module.exports = { findAll, findRecent, create };

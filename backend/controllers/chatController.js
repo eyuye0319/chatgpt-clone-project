@@ -1,4 +1,3 @@
-const db = require("../config/db");
 const Conversation = require("../models/conversationModel");
 const { generateAnswer } = require("../services/geminiService");
 
@@ -80,30 +79,13 @@ const createConversation = async (req, res) => {
   }
 
   // ---- 4. Save both messages (only after Gemini succeeded) ----
-  const [userResult] = await db.query(
-    "INSERT INTO conversations (role, content) VALUES (?, ?)",
-    ["user", trimmedQuestion]
-  );
-  const [assistantResult] = await db.query(
-    "INSERT INTO conversations (role, content) VALUES (?, ?)",
-    ["assistant", answer]
-  );
+  const userConversation = await Conversation.create("user", trimmedQuestion);
+  const assistantConversation = await Conversation.create("assistant", answer);
 
   // ---- 5. Return both saved messages in the shape the frontend expects ----
   res.status(201).json({
     success: true,
-    data: {
-      userConversation: {
-        id: userResult.insertId,
-        role: "user",
-        content: trimmedQuestion,
-      },
-      assistantConversation: {
-        id: assistantResult.insertId,
-        role: "assistant",
-        content: answer,
-      },
-    },
+    data: { userConversation, assistantConversation },
   });
 };
 

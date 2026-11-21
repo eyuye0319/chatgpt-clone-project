@@ -39,6 +39,24 @@
     },
     {
       "name": "Ask a question",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 201 Created', () => pm.response.to.have.status(201));",
+              "pm.test('Returns the saved question and answer', () => {",
+              "  const { userConversation, assistantConversation } = pm.response.json().data;",
+              "  pm.expect(userConversation.role).to.equal('user');",
+              "  pm.expect(assistantConversation.role).to.equal('assistant');",
+              "  pm.expect(assistantConversation.content).to.be.a('string').and.not.empty;",
+              "  pm.expect(assistantConversation.id).to.equal(userConversation.id + 1);",
+              "});"
+            ]
+          }
+        }
+      ],
       "request": {
         "method": "POST",
         "header": [{ "key": "Content-Type", "value": "application/json" }],

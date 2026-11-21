@@ -22,11 +22,15 @@ const getRecentHistory = async () => {
 };
 
 // GET /api/chat/conversations
-// Returns all saved messages (we'll add the real logic in Step 5)
+// Returns all saved messages, oldest first, so the chat reads top to bottom
 const getConversations = async (req, res) => {
+  const [conversations] = await db.query(
+    "SELECT id, role, content, created_at FROM conversations ORDER BY id ASC"
+  );
+
   res.status(200).json({
     success: true,
-    message: "GET conversations route works (logic coming soon)",
+    data: { conversations },
   });
 };
 

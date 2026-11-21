@@ -62,3 +62,16 @@ Tested with Postman, curl and `npm run test:api`.
 - Every successful question created one `user` row and one `assistant` row in MySQL. Rejected (400) requests created no rows.
 - During testing, the main model returned "high demand" errors twice. The fallback model answered automatically both times.
 - `npm run test:api`: 7/7 checks passed.
+
+### Step 5: GET API (2026-11-20)
+
+| # | Test                                                   | Expected                                   | Result |
+| - | ------------------------------------------------------ | ------------------------------------------ | ------ |
+| 1 | `GET /api/chat/conversations`                          | 200, `data.conversations` array            | ✅ 18 messages returned |
+| 2 | Message order                                          | Oldest first (ascending `id`)              | ✅ Pass |
+| 3 | Message fields                                         | `id`, `role`, `content`, `created_at`      | ✅ Pass |
+| 4 | POST a question, then GET                              | New user + assistant messages at the end   | ✅ Pass |
+| 5 | Database error (server pointed at a database without the table) | 500, safe message, real error only in terminal | ✅ Pass |
+
+- After moving SQL into `models/conversationModel.js`, POST and GET were tested again and returned the same response shapes.
+- `npm run test:api`: 8/8 checks passed (new check: GET body contains a `conversations` list).

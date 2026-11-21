@@ -44,6 +44,8 @@ chatgpt-clone/
 | GET    | `/api/chat/conversations`  | Get all saved messages                     |
 | POST   | `/api/chat/conversations`  | Send `{ "question": "..." }`, get AI reply |
 
+Full request/response examples and error codes: [docs/API.md](docs/API.md)
+
 ## Getting started
 
 ### 1. Database
@@ -86,5 +88,5 @@ See [docs/TESTING.md](docs/TESTING.md) for the Postman collection and full test 
 - [x] Database setup (MySQL `conversations` table)
 - [x] Folder structure and server refactoring (routes, controllers, error handling)
 - [x] POST API with Gemini integration ([how it works](docs/AI_INTEGRATION.md))
-- [ ] GET API for saved conversations
+- [x] GET API for saved conversations ([API reference](docs/API.md))
 - [ ] Frontend connected to the backend

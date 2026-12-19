@@ -6,6 +6,7 @@ const { parseAttachments } = require("../utils/attachments");
 
 const MAX_QUESTION_LENGTH = 4000; // protect against huge requests
 const HISTORY_LIMIT = 10; // how many previous messages to send as context
+const MAX_SEARCH_LENGTH = 100; // longest accepted "Search chats" text
 
 // chatId arrives as text ("5") in a URL or as a number in JSON.
 // Returns the number, null when it was not sent, or NaN when it is invalid.
@@ -27,10 +28,30 @@ const getRecentHistory = async (chatId) => {
   return history;
 };
 
-// GET /api/chat/chats
-// Returns all chats, most recently used first (for the sidebar)
+// GET /api/chat/chats              → all chats (for the sidebar)
+// GET /api/chat/chats?search=docker → chats whose title or messages contain "docker"
+// Most recently used first in both cases
 const getChats = async (req, res) => {
-  const chats = await Chat.findAll();
+  const { search } = req.query;
+
+  // ?search=a&search=b arrives as an array; only plain text is accepted
+  if (search !== undefined && typeof search !== "string") {
+    return res.status(400).json({
+      success: false,
+      message: "search must be text.",
+    });
+  }
+
+  const text = (search || "").trim();
+
+  if (text.length > MAX_SEARCH_LENGTH) {
+    return res.status(400).json({
+      success: false,
+      message: `search must be ${MAX_SEARCH_LENGTH} characters or fewer.`,
+    });
+  }
+
+  const chats = text ? await Chat.search(text) : await Chat.findAll();
 
   res.status(200).json({
     success: true,

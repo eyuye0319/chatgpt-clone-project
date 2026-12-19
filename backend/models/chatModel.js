@@ -19,6 +19,25 @@ const findAll = async () => {
   return rows;
 };
 
+// Chats whose title or any message contains the search text (for "Search chats").
+// The text is escaped so % and _ are searched literally, not used as wildcards.
+const search = async (text, limit = 50) => {
+  const pattern = `%${text.replace(/[\\%_]/g, "\\$&")}%`;
+  const [rows] = await db.query(
+    `SELECT c.id, c.title, c.created_at, c.updated_at
+     FROM chats c
+     WHERE c.title LIKE ?
+        OR EXISTS (
+          SELECT 1 FROM conversations m
+          WHERE m.chat_id = c.id AND m.content LIKE ?
+        )
+     ORDER BY c.updated_at DESC, c.id DESC
+     LIMIT ?`,
+    [pattern, pattern, limit]
+  );
+  return rows;
+};
+
 // One chat by id, or undefined if it does not exist
 const findById = async (id) => {
   const [rows] = await db.query("SELECT id, title FROM chats WHERE id = ?", [
@@ -43,4 +62,4 @@ const touch = async (id) => {
   ]);
 };
 
-module.exports = { findAll, findById, create, touch, makeTitle };
+module.exports = { findAll, search, findById, create, touch, makeTitle };

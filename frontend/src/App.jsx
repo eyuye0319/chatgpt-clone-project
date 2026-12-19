@@ -66,6 +66,13 @@ function App() {
     openChat(chatId);
   };
 
+  // "New chat": empty screen; the backend creates the chat on the first question
+  const handleNewChat = () => {
+    latestChatRef.current = null;
+    setActiveChatId(null);
+    setConversations([]);
+  };
+
   useEffect(() => {
     scrollToBottom();
   }, [conversations, isLoading]);
@@ -124,6 +131,7 @@ function App() {
         chats={chats}
         activeChatId={activeChatId}
         onSelectChat={handleSelectChat}
+        onNewChat={handleNewChat}
       />
 
       <main className='chat'>

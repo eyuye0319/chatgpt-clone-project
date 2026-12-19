@@ -10,7 +10,12 @@ import {
 } from 'lucide-react';
 import styles from './Sidebar.module.css';
 
-export default function Sidebar({ chats, activeChatId, onSelectChat }) {
+export default function Sidebar({
+  chats,
+  activeChatId,
+  onSelectChat,
+  onNewChat,
+}) {
   return (
     <aside className={styles.sidebar}>
       <div className={styles.header}>
@@ -19,7 +24,11 @@ export default function Sidebar({ chats, activeChatId, onSelectChat }) {
             <PanelLeftClose size={20} />
           </div>
         </div>
-        <button className={styles.iconBtn}>
+        <button
+          className={styles.iconBtn}
+          title='New chat'
+          onClick={onNewChat}
+        >
           <SquarePen size={20} />
         </button>
       </div>
@@ -28,6 +37,10 @@ export default function Sidebar({ chats, activeChatId, onSelectChat }) {
         <a
           href='#'
           className={`${styles.item} ${activeChatId === null ? styles.active : ''}`}
+          onClick={e => {
+            e.preventDefault();
+            onNewChat();
+          }}
         >
           <SquarePen size={18} />
           <span>New chat</span>

@@ -58,5 +58,12 @@ export const sendQuestion = async (
   return response.data.data;
 };
 
+// GET /api/chat/images → every attached image, newest first:
+// [{ id, name, mimeType, createdAt, chatId, chatTitle }]
+export const getImages = async () => {
+  const response = await axios.get(`${API_BASE_URL}/chat/images`);
+  return response.data.data.images;
+};
+
 // URL of a saved file, usable in <img src> or a link
 export const attachmentUrl = id => `${API_BASE_URL}/chat/attachments/${id}`;

@@ -32,6 +32,7 @@ export default function Sidebar({
   onOpenApps,
   onOpenCodex,
   onCloseSidebar,
+  onOpenSettings, // the profile row at the bottom opens Settings
   projects,
   activeProjectId,
   onOpenProject,
@@ -68,147 +69,158 @@ export default function Sidebar({
 
   return (
     <aside className={`${styles.sidebar} ${isBusy ? styles.busy : ''}`}>
+      {/* Top, like ChatGPT: the app name, Search and Close sidebar */}
       <div className={styles.header}>
-        <button
-          type='button'
-          className={styles.iconBtn}
-          title='Close sidebar'
-          onClick={onCloseSidebar}
-        >
-          <PanelLeftClose size={20} />
-        </button>
-        <button
-          className={styles.iconBtn}
-          title='New chat'
-          onClick={onNewChat}
-        >
-          <SquarePen size={20} />
-        </button>
+        <span className={styles.brand}>ChatGPT Clone</span>
+        <div className={styles.headerButtons}>
+          <button
+            type='button'
+            className={styles.iconBtn}
+            title='Search chats (Ctrl+K)'
+            onClick={openSearch}
+          >
+            <Search size={20} />
+          </button>
+          <button
+            type='button'
+            className={styles.iconBtn}
+            title='Close sidebar'
+            onClick={onCloseSidebar}
+          >
+            <PanelLeftClose size={20} />
+          </button>
+        </div>
       </div>
 
-      <nav className={styles.nav}>
-        <a
-          href='#'
-          className={`${styles.item} ${isChatView && activeChatId === null ? styles.active : ''}`}
-          onClick={e => {
-            e.preventDefault();
-            onNewChat();
-          }}
-        >
-          <SquarePen size={18} />
-          <span>New chat</span>
-        </a>
-        <a
-          href='#'
-          className={styles.item}
-          title='Search chats (Ctrl+K)'
-          onClick={e => {
-            e.preventDefault();
-            openSearch();
-          }}
-        >
-          <Search size={18} />
-          <span>Search chats</span>
-        </a>
-        <a
-          href='#'
-          className={`${styles.item} ${activeView === 'images' ? styles.active : ''}`}
-          title='All images attached in your chats'
-          onClick={e => {
-            e.preventDefault();
-            onOpenImages();
-          }}
-        >
-          <ImageIcon size={18} />
-          <span>Images</span>
-        </a>
-        <a
-          href='#'
-          className={styles.item}
-          title='New chat that answers with a long, structured report'
-          onClick={e => {
-            e.preventDefault();
-            onStartDeepResearch();
-          }}
-        >
-          <Microscope size={18} />
-          <span>Deep research</span>
-        </a>
+      {/* Only the middle scrolls; the top and the profile row stay in place */}
+      <div className={styles.scroll}>
+        <nav className={styles.nav}>
+          <a
+            href='#'
+            className={`${styles.item} ${isChatView && activeChatId === null ? styles.active : ''}`}
+            onClick={e => {
+              e.preventDefault();
+              onNewChat();
+            }}
+          >
+            <SquarePen size={18} />
+            <span>New chat</span>
+          </a>
+          <a
+            href='#'
+            className={`${styles.item} ${activeView === 'images' ? styles.active : ''}`}
+            title='All images attached in your chats'
+            onClick={e => {
+              e.preventDefault();
+              onOpenImages();
+            }}
+          >
+            <ImageIcon size={18} />
+            <span>Images</span>
+          </a>
+          <a
+            href='#'
+            className={styles.item}
+            title='New chat that answers with a long, structured report'
+            onClick={e => {
+              e.preventDefault();
+              onStartDeepResearch();
+            }}
+          >
+            <Microscope size={18} />
+            <span>Deep research</span>
+          </a>
 
-        <a
-          href='#'
-          className={`${styles.item} ${activeView === 'apps' ? styles.active : ''}`}
-          title='Ready-made helpers for developer tasks'
-          onClick={e => {
-            e.preventDefault();
-            onOpenApps();
-          }}
-        >
-          <LayoutGrid size={18} />
-          <span>Apps</span>
-        </a>
-        <a
-          href='#'
-          className={`${styles.item} ${activeView === 'codex' ? styles.active : ''}`}
-          title='Paste code to explain, fix, improve or test it'
-          onClick={e => {
-            e.preventDefault();
-            onOpenCodex();
-          }}
-        >
-          <Code2 size={18} />
-          <span>Codex</span>
-        </a>
-      </nav>
+          <a
+            href='#'
+            className={`${styles.item} ${activeView === 'apps' ? styles.active : ''}`}
+            title='Ready-made helpers for developer tasks'
+            onClick={e => {
+              e.preventDefault();
+              onOpenApps();
+            }}
+          >
+            <LayoutGrid size={18} />
+            <span>Apps</span>
+          </a>
+          <a
+            href='#'
+            className={`${styles.item} ${activeView === 'codex' ? styles.active : ''}`}
+            title='Paste code to explain, fix, improve or test it'
+            onClick={e => {
+              e.preventDefault();
+              onOpenCodex();
+            }}
+          >
+            <Code2 size={18} />
+            <span>Codex</span>
+          </a>
+        </nav>
 
-      <div className={styles.recents}>
-        <p className={styles.recentsTitle}>Projects</p>
-        <a
-          href='#'
-          className={`${styles.item} ${styles.sectionItem}`}
-          onClick={e => {
-            e.preventDefault();
-            if (!isBusy) setIsNewProjectOpen(true);
-          }}
-        >
-          <FolderPlus size={18} />
-          <span>New project</span>
-        </a>
-        {projects.map(project => (
-          <ChatItem
-            key={project.id}
-            // ChatItem shows "title", so the project name is passed as title
-            chat={{ id: project.id, title: project.name }}
-            icon={<FolderClosed size={18} className={styles.folderIcon} />}
-            isActive={activeView === 'project' && project.id === activeProjectId}
-            isBusy={isBusy}
-            onSelect={onOpenProject}
-            onRename={onRenameProject}
-            onDelete={() => setProjectToDelete(project)}
-          />
-        ))}
-      </div>
-
-      {recentChats.length > 0 && (
         <div className={styles.recents}>
-          <p className={styles.recentsTitle}>Recents</p>
-          {recentChats.map(chat => (
+          <p className={styles.recentsTitle}>Projects</p>
+          <a
+            href='#'
+            className={`${styles.item} ${styles.sectionItem}`}
+            onClick={e => {
+              e.preventDefault();
+              if (!isBusy) setIsNewProjectOpen(true);
+            }}
+          >
+            <FolderPlus size={18} />
+            <span>New project</span>
+          </a>
+          {projects.map(project => (
             <ChatItem
-              key={chat.id}
-              chat={chat}
-              isActive={isChatView && chat.id === activeChatId}
+              key={project.id}
+              // ChatItem shows "title", so the project name is passed as title
+              chat={{ id: project.id, title: project.name }}
+              icon={<FolderClosed size={18} className={styles.folderIcon} />}
+              isActive={activeView === 'project' && project.id === activeProjectId}
               isBusy={isBusy}
-              onSelect={onSelectChat}
-              onRename={onRenameChat}
-              onDelete={setChatToDelete}
-              projects={projects}
-              onMove={onMoveChat}
-              onShare={onShareChat}
-              onArchive={onArchiveChat}
+              onSelect={onOpenProject}
+              onRename={onRenameProject}
+              onDelete={() => setProjectToDelete(project)}
             />
           ))}
         </div>
-      )}
+
+        {recentChats.length > 0 && (
+          <div className={styles.recents}>
+            <p className={styles.recentsTitle}>Recents</p>
+            {recentChats.map(chat => (
+              <ChatItem
+                key={chat.id}
+                chat={chat}
+                isActive={isChatView && chat.id === activeChatId}
+                isBusy={isBusy}
+                onSelect={onSelectChat}
+                onRename={onRenameChat}
+                onDelete={setChatToDelete}
+                projects={projects}
+                onMove={onMoveChat}
+                onShare={onShareChat}
+                onArchive={onArchiveChat}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Bottom: the profile row, like ChatGPT. There are no accounts, so it
+          shows a guest on the free plan; it opens Settings. */}
+      <button
+        type='button'
+        className={styles.profile}
+        title='Settings'
+        onClick={onOpenSettings}
+      >
+        <span className={styles.avatar}>IT</span>
+        <span className={styles.profileText}>
+          <span className={styles.profileName}>Guest</span>
+          <span className={styles.profilePlan}>Free</span>
+        </span>
+      </button>
 
       {isSearchOpen && (
         <SearchChats

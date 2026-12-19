@@ -20,11 +20,22 @@ export const getConversations = async chatId => {
 
 // POST /api/chat/conversations
 // chatId null → the backend starts a new chat
+// options.attachments: [{ name, mimeType, data (base64) }]
+// options.thinking: true → the AI thinks longer before answering
 // returns { chat, userConversation, assistantConversation }
-export const sendQuestion = async (question, chatId = null) => {
+export const sendQuestion = async (
+  question,
+  chatId = null,
+  { attachments = [], thinking = false } = {},
+) => {
   const response = await axios.post(`${API_BASE_URL}/chat/conversations`, {
     question,
     chatId,
+    attachments,
+    thinking,
   });
   return response.data.data;
 };
+
+// URL of a saved file, usable in <img src> or a link
+export const attachmentUrl = id => `${API_BASE_URL}/chat/attachments/${id}`;

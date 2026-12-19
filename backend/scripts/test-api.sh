@@ -120,6 +120,12 @@ check "POST invalid thinking flag" 400 \
   -H "Content-Type: application/json" \
   -d '{"question":"hi","thinking":"yes"}'
 
+check "GET images" 200 \
+  "$BASE_URL/api/chat/images"
+
+check_body "GET images returns an images list" '"images":\[' \
+  "$BASE_URL/api/chat/images"
+
 check "GET unknown attachment" 404 \
   "$BASE_URL/api/chat/attachments/999999"
 

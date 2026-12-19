@@ -40,6 +40,43 @@ export const deleteChat = async chatId => {
   await axios.delete(`${API_BASE_URL}/chat/chats/${chatId}`);
 };
 
+// PATCH /api/chat/chats/5 with { archived } → archive a chat (hidden from
+// Recents) or bring it back with archived false
+export const setChatArchived = async (chatId, archived) => {
+  await axios.patch(`${API_BASE_URL}/chat/chats/${chatId}`, { archived });
+};
+
+// GET /api/chat/chats?archived=true → the archived chats (Settings)
+export const getArchivedChats = async () => {
+  const response = await axios.get(`${API_BASE_URL}/chat/chats`, {
+    params: { archived: true },
+  });
+  return response.data.data.chats;
+};
+
+// POST /api/chat/chats/5/share → create or update the shared link.
+// Returns the link's token: the page is /share/<token>
+export const shareChat = async chatId => {
+  const response = await axios.post(`${API_BASE_URL}/chat/chats/${chatId}/share`);
+  return response.data.data.shareToken;
+};
+
+// DELETE /api/chat/chats/5/share → the shared link stops working
+export const unshareChat = async chatId => {
+  await axios.delete(`${API_BASE_URL}/chat/chats/${chatId}/share`);
+};
+
+// GET /api/chat/share/<token> → { title, conversations } of a shared chat
+export const getSharedChat = async token => {
+  const response = await axios.get(
+    `${API_BASE_URL}/chat/share/${encodeURIComponent(token)}`,
+  );
+  return response.data.data;
+};
+
+// The full address of a shared link, e.g. http://localhost:5173/share/abc
+export const shareUrl = token => `${window.location.origin}/share/${token}`;
+
 // GET /api/chat/conversations?chatId=5 → messages of one chat
 export const getConversations = async chatId => {
   const response = await axios.get(`${API_BASE_URL}/chat/conversations`, {

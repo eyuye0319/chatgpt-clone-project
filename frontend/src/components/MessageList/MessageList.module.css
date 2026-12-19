@@ -73,3 +73,10 @@
     opacity: 1;
   }
 }
+
+/* e.g. "Researching..." next to the dots during Deep research */
+.loadingText {
+  align-self: center;
+  font-size: 14px;
+  color: var(--text-secondary);
+}

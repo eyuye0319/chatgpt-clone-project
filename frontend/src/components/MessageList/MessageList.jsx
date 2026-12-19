@@ -6,6 +6,7 @@ export default function MessageList({
   conversations,
   isLoading,
   messagesEndRef,
+  loadingText, // optional text next to the dots, e.g. while researching
 }) {
   return (
     <div className={styles.messages}>
@@ -32,6 +33,7 @@ export default function MessageList({
             <div className={styles.loadingDot}></div>
             <div className={styles.loadingDot}></div>
           </div>
+          {loadingText && <span className={styles.loadingText}>{loadingText}</span>}
         </div>
       )}
       <div ref={messagesEndRef} />

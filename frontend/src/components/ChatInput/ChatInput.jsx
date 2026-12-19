@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { Plus, Mic, ArrowUp, Brain, X, FileText } from 'lucide-react';
+import { Plus, Mic, ArrowUp, Brain, Microscope, X, FileText } from 'lucide-react';
 import PlusMenu from '../PlusMenu/PlusMenu';
 import styles from './ChatInput.module.css';
 
@@ -18,7 +18,15 @@ const readAsBase64 = file =>
     reader.readAsDataURL(file);
   });
 
-export default function ChatInput({ handleSendMessage, isLoading }) {
+// deepResearch is kept in App, because the sidebar's "Deep research" turns it on too.
+// placeholder: optional text for the empty box (e.g. "New chat in My project")
+export default function ChatInput({
+  handleSendMessage,
+  isLoading,
+  deepResearch,
+  onDeepResearchChange,
+  placeholder = 'Ask anything',
+}) {
   const [input, setInput] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
   const [files, setFiles] = useState([]); // [{ name, mimeType, data, previewUrl }]
@@ -129,6 +137,11 @@ export default function ChatInput({ handleSendMessage, isLoading }) {
                   setThinking(on => !on);
                   closeMenu();
                 }}
+                deepResearch={deepResearch}
+                onToggleDeepResearch={() => {
+                  onDeepResearchChange(!deepResearch);
+                  closeMenu();
+                }}
               />
             )}
           </div>
@@ -143,7 +156,20 @@ export default function ChatInput({ handleSendMessage, isLoading }) {
             onChange={handleFilesChosen}
           />
 
-          {thinking && (
+          {deepResearch && (
+            <button
+              type='button'
+              className={styles.modeChip}
+              title='Turn off Deep research'
+              onClick={() => onDeepResearchChange(false)}
+            >
+              <Microscope size={16} />
+              <span>Deep research</span>
+              <X size={14} />
+            </button>
+          )}
+
+          {thinking && !deepResearch /* deep research always thinks */ && (
             <button
               type='button'
               className={styles.modeChip}
@@ -159,7 +185,13 @@ export default function ChatInput({ handleSendMessage, isLoading }) {
           <input
             type='text'
             className={styles.input}
-            placeholder={files.length > 0 ? 'Ask about your files' : 'Ask anything'}
+            placeholder={
+              deepResearch
+                ? 'What should I research?'
+                : files.length > 0
+                  ? 'Ask about your files'
+                  : placeholder
+            }
             value={input}
             onChange={e => setInput(e.target.value)}
             disabled={isLoading}

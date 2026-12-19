@@ -1,14 +1,23 @@
 import { useEffect, useRef } from 'react';
-import { Paperclip, Brain, Image as ImageIcon, Globe, Check } from 'lucide-react';
+import {
+  Paperclip,
+  Brain,
+  Microscope,
+  Image as ImageIcon,
+  Globe,
+  Check,
+} from 'lucide-react';
 import styles from './PlusMenu.module.css';
 
 // The menu that opens from the "+" button in the chat input.
-// Only "Add photos & files" and "Thinking" work on the Gemini free tier;
-// the other two are shown disabled so nothing pretends to work.
+// "Add photos & files", "Thinking" and "Deep research" work on the Gemini
+// free tier; the other two are shown disabled so nothing pretends to work.
 export default function PlusMenu({
   onAddFiles,
   thinking,
   onToggleThinking,
+  deepResearch,
+  onToggleDeepResearch,
   onClose,
   toggleButtonRef, // the "+" button: it opens/closes the menu by itself
 }) {
@@ -51,6 +60,19 @@ export default function PlusMenu({
         <span className={styles.label}>Thinking</span>
         <span className={styles.description}>For detailed answers</span>
         {thinking && <Check size={16} className={styles.check} />}
+      </button>
+
+      <button
+        type='button'
+        className={styles.item}
+        role='menuitemcheckbox'
+        aria-checked={deepResearch}
+        onClick={onToggleDeepResearch}
+      >
+        <Microscope size={18} />
+        <span className={styles.label}>Deep research</span>
+        <span className={styles.description}>Long report, no web search</span>
+        {deepResearch && <Check size={16} className={styles.check} />}
       </button>
 
       <div className={styles.divider} />

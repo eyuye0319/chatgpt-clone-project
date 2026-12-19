@@ -44,4 +44,12 @@ const create = async (role, content, chatId = null) => {
   return { id: result.insertId, role, content };
 };
 
-module.exports = { findAll, findByChat, findRecent, create };
+// Replace the text of a message (used by "Regenerate" for the AI's answer)
+const updateContent = async (id, content) => {
+  await db.query("UPDATE conversations SET content = ? WHERE id = ?", [
+    content,
+    id,
+  ]);
+};
+
+module.exports = { findAll, findByChat, findRecent, create, updateContent };

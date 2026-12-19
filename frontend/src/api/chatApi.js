@@ -55,6 +55,7 @@ export const getConversations = async chatId => {
 // options.deepResearch: true → the AI writes a long, structured report
 // options.projectId: start the new chat inside this project
 // options.appId: start the new chat with an app (e.g. "sql-helper" or "codex")
+// options.model: "flash" or "lite" (the header's model picker)
 // returns { chat, userConversation, assistantConversation }
 export const sendQuestion = async (
   question,
@@ -65,6 +66,7 @@ export const sendQuestion = async (
     deepResearch = false,
     projectId = null,
     appId = null,
+    model = 'flash',
   } = {},
 ) => {
   const response = await axios.post(`${API_BASE_URL}/chat/conversations`, {
@@ -75,6 +77,7 @@ export const sendQuestion = async (
     deepResearch,
     projectId,
     appId,
+    model,
   });
   return response.data.data;
 };
@@ -84,6 +87,21 @@ export const sendQuestion = async (
 export const getImages = async () => {
   const response = await axios.get(`${API_BASE_URL}/chat/images`);
   return response.data.data.images;
+};
+
+// POST /api/chat/chats/5/regenerate → a new version of the chat's last answer
+export const regenerateAnswer = async (chatId, model = 'flash') => {
+  const response = await axios.post(
+    `${API_BASE_URL}/chat/chats/${chatId}/regenerate`,
+    { model },
+  );
+  return response.data.data.assistantConversation;
+};
+
+// GET /api/chat/models → [{ id, name, description, model }] for the header picker
+export const getModels = async () => {
+  const response = await axios.get(`${API_BASE_URL}/chat/models`);
+  return response.data.data.models;
 };
 
 // GET /api/chat/apps → [{ id, name, description, icon, starter }]

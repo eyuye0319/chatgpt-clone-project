@@ -14,6 +14,8 @@ export default function ProjectView({
   onSelectChat,
   onRenameChat,
   onMoveChat,
+  onShareChat, // (chat) open the Share window
+  onArchiveChat, // (chatId)
   onDeleteChat,
   isBusy,
   children,
@@ -52,6 +54,8 @@ export default function ProjectView({
                 onDelete={setChatToDelete}
                 projects={projects}
                 onMove={onMoveChat}
+                onShare={onShareChat}
+                onArchive={onArchiveChat}
               />
             ))}
           </div>

@@ -62,7 +62,7 @@
   z-index: 30;
   min-width: 300px;
   padding: 6px;
-  background-color: #303030;
+  background-color: var(--bg-menu);
   border: 1px solid var(--border-color);
   border-radius: 16px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
@@ -92,7 +92,7 @@
 }
 
 .menuItem:hover {
-  background-color: rgba(255, 255, 255, 0.08);
+  background-color: var(--bg-soft);
 }
 
 .menuText {
@@ -128,5 +128,33 @@
   justify-content: center;
   font-size: 10px;
   font-weight: 600;
+  color: #ffffff;
+  /* it is a button: opens Settings */
+  padding: 0;
+  border: none;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.avatar:hover {
+  box-shadow: 0 0 0 3px var(--bg-hover);
+}
+
+/* "Share" next to the avatar, like ChatGPT */
+.shareBtn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  background: none;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
   color: var(--text-primary);
+  font-family: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.shareBtn:hover {
+  background-color: var(--bg-hover);
 }

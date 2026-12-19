@@ -1,5 +1,14 @@
 import { useCallback, useRef, useState } from 'react';
-import { Plus, Mic, ArrowUp, Brain, Microscope, X, FileText } from 'lucide-react';
+import {
+  Plus,
+  Mic,
+  ArrowUp,
+  Brain,
+  Microscope,
+  LayoutGrid,
+  X,
+  FileText,
+} from 'lucide-react';
 import PlusMenu from '../PlusMenu/PlusMenu';
 import styles from './ChatInput.module.css';
 
@@ -20,12 +29,15 @@ const readAsBase64 = file =>
 
 // deepResearch is kept in App, because the sidebar's "Deep research" turns it on too.
 // placeholder: optional text for the empty box (e.g. "New chat in My project")
+// appName: the app the next new chat starts with (pill; onClearApp removes it)
 export default function ChatInput({
   handleSendMessage,
   isLoading,
   deepResearch,
   onDeepResearchChange,
   placeholder = 'Ask anything',
+  appName,
+  onClearApp,
 }) {
   const [input, setInput] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
@@ -155,6 +167,19 @@ export default function ChatInput({
             hidden
             onChange={handleFilesChosen}
           />
+
+          {appName && (
+            <button
+              type='button'
+              className={styles.modeChip}
+              title='Stop using this app'
+              onClick={onClearApp}
+            >
+              <LayoutGrid size={16} />
+              <span>{appName}</span>
+              <X size={14} />
+            </button>
+          )}
 
           {deepResearch && (
             <button

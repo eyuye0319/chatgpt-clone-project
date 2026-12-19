@@ -1,5 +1,6 @@
 const Conversation = require("../models/conversationModel");
 const Chat = require("../models/chatModel");
+const Project = require("../models/projectModel");
 const Attachment = require("../models/attachmentModel");
 const { generateAnswer } = require("../services/geminiService");
 const { parseAttachments } = require("../utils/attachments");
@@ -152,6 +153,31 @@ const createConversation = async (req, res) => {
       .json({ success: false, message: "thinking must be true or false." });
   }
 
+  // deepResearch (optional): write a long, structured report (sidebar "Deep research")
+  const deepResearch = req.body.deepResearch ?? false;
+
+  if (typeof deepResearch !== "boolean") {
+    return res
+      .status(400)
+      .json({ success: false, message: "deepResearch must be true or false." });
+  }
+
+  // projectId (optional): start the new chat inside this project.
+  // Only used when a new chat is created (no chatId).
+  const projectId = parseChatId(req.body.projectId);
+
+  if (Number.isNaN(projectId)) {
+    return res
+      .status(400)
+      .json({ success: false, message: "projectId must be a positive number." });
+  }
+
+  if (projectId && !chatId && !(await Project.findById(projectId))) {
+    return res
+      .status(404)
+      .json({ success: false, message: "Project not found." });
+  }
+
   const existingChat = chatId ? await Chat.findById(chatId) : null;
 
   if (chatId && !existingChat) {
@@ -164,7 +190,11 @@ const createConversation = async (req, res) => {
   // ---- 3. Ask Gemini ----
   let answer;
   try {
-    answer = await generateAnswer(history, trimmedQuestion, { files, thinking });
+    answer = await generateAnswer(history, trimmedQuestion, {
+      files,
+      thinking,
+      deepResearch,
+    });
   } catch (error) {
     // Log the real reason for the developer, send a safe message to the user
     console.error(
@@ -179,7 +209,8 @@ const createConversation = async (req, res) => {
 
   // ---- 4. Save both messages (only after Gemini succeeded) ----
   // A new chat is created only now, so a failed AI call leaves no empty chat
-  const chat = existingChat || (await Chat.create(trimmedQuestion));
+  const chat =
+    existingChat || (await Chat.create(trimmedQuestion, projectId || null));
 
   const userConversation = await Conversation.create(
     "user",
@@ -239,9 +270,12 @@ const getAttachment = async (req, res) => {
 };
 
 // Export the functions so the routes file can use them
-// PATCH /api/chat/chats/:id   body: { "title": "Docker basics" }
-// Renames a chat
-const renameChat = async (req, res) => {
+// PATCH /api/chat/chats/:id
+// body: { "title": "Docker basics" }  → rename the chat
+//       { "projectId": 3 }            → move the chat into project 3
+//       { "projectId": null }         → take the chat out of its project
+// Both can be sent together.
+const updateChat = async (req, res) => {
   const id = parseChatId(req.params.id);
 
   if (!id) {
@@ -251,37 +285,76 @@ const renameChat = async (req, res) => {
     });
   }
 
-  const title = req.body?.title;
+  const body = req.body || {};
+  const hasTitle = body.title !== undefined;
+  const hasProject = body.projectId !== undefined;
 
-  if (typeof title !== "string" || title.trim() === "") {
+  if (!hasTitle && !hasProject) {
     return res.status(400).json({
       success: false,
-      message: "Title is required and must be text.",
+      message: "Send a title, a projectId, or both.",
     });
   }
 
-  // One line, like the titles made from the first question
-  const cleanTitle = title.replace(/\s+/g, " ").trim();
+  let cleanTitle;
+  if (hasTitle) {
+    if (typeof body.title !== "string" || body.title.trim() === "") {
+      return res.status(400).json({
+        success: false,
+        message: "Title is required and must be text.",
+      });
+    }
 
-  if (cleanTitle.length > MAX_TITLE_LENGTH) {
-    return res.status(400).json({
-      success: false,
-      message: `Title must be ${MAX_TITLE_LENGTH} characters or fewer.`,
-    });
+    // One line, like the titles made from the first question
+    cleanTitle = body.title.replace(/\s+/g, " ").trim();
+
+    if (cleanTitle.length > MAX_TITLE_LENGTH) {
+      return res.status(400).json({
+        success: false,
+        message: `Title must be ${MAX_TITLE_LENGTH} characters or fewer.`,
+      });
+    }
   }
 
-  const found = await Chat.rename(id, cleanTitle);
+  let projectId = null;
+  if (hasProject && body.projectId !== null) {
+    projectId = parseChatId(body.projectId); // same rule: positive whole number
 
-  if (!found) {
+    if (!projectId) {
+      return res.status(400).json({
+        success: false,
+        message: "projectId must be a positive whole number or null.",
+      });
+    }
+
+    if (!(await Project.findById(projectId))) {
+      return res
+        .status(404)
+        .json({ success: false, message: "Project not found." });
+    }
+  }
+
+  const chat = await Chat.findById(id);
+
+  if (!chat) {
     return res.status(404).json({
       success: false,
       message: "Chat not found.",
     });
   }
 
+  if (hasTitle) await Chat.rename(id, cleanTitle);
+  if (hasProject) await Chat.setProject(id, projectId);
+
   res.status(200).json({
     success: true,
-    data: { chat: { id, title: cleanTitle } },
+    data: {
+      chat: {
+        id,
+        title: hasTitle ? cleanTitle : chat.title,
+        project_id: hasProject ? projectId : chat.project_id,
+      },
+    },
   });
 };
 
@@ -329,7 +402,7 @@ module.exports = {
   getImages,
   getAttachment,
   getChats,
-  renameChat,
+  updateChat,
   getConversations,
   createConversation,
 };

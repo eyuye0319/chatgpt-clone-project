@@ -21,7 +21,8 @@ The React frontend was provided by Evangadi Education. This project adds the bac
 - Tables in answers are shown as real tables.
 - **Model picker** in the header: Gemini Flash (best answers) or Gemini Flash-Lite (fastest). The choice is remembered.
 - **Answers appear word by word** (streaming), like ChatGPT. The **■ Stop** button ends an answer early; the part already written is kept.
-- **Edit a sent question:** hover your message and click the pencil, change the text, then **Send** (or Enter; Escape cancels). The new question replaces the old one and everything after it, and gets a fresh answer.
+- **Versions ("< 2/3 >"):** Regenerate and Edit keep the old version. The arrows under a message switch between its versions, together with everything that followed, like ChatGPT.
+- **Edit a sent question:** hover your message and click the pencil, change the text, then **Send** (or Enter; Escape cancels). The new question gets a fresh answer; the old one stays available as version 1.
 - **Under each answer:** Copy, Read aloud (the browser speaks the answer) and, on the last answer, **Regenerate**. Code blocks have their own **Copy** button.
 - **Multi-line input:** Enter sends, Shift+Enter starts a new line, and the box grows with the text.
 - **Voice typing:** the microphone button writes what you say into the box (Chrome and Edge).
@@ -86,7 +87,8 @@ chatgpt-clone/
 | GET    | `/api/chat/images`         | List attached images for the gallery       |
 | GET    | `/api/chat/apps`           | List the Apps (ready-made helpers)         |
 | GET    | `/api/chat/models`         | List the models for the header picker      |
-| POST   | `/api/chat/chats/:id/regenerate` | Replace the last answer with a new one |
+| POST   | `/api/chat/chats/:id/regenerate` | Add a new version of the last answer |
+| POST   | `/api/chat/chats/:id/versions` | Show another version: `{ "messageId": 12 }` |
 | GET    | `/api/chat/projects`       | List projects                              |
 | POST   | `/api/chat/projects`       | Create a project: `{ "name": "..." }`      |
 | PATCH  | `/api/chat/projects/:id`   | Rename a project                           |
@@ -105,13 +107,14 @@ Full request/response examples and error codes: [docs/API.md](docs/API.md)
 mysql -u root -p < backend/db/schema.sql
 ```
 
-**Upgrading an older database?** Run each migration once, in order. Nothing is deleted: `001` moves existing messages into a chat called "Earlier conversation", `002` adds the table for attached files, `003` adds projects, and `004` remembers which app a chat uses.
+**Upgrading an older database?** Run each migration once, in order. Nothing is deleted: `001` moves existing messages into a chat called "Earlier conversation", `002` adds the table for attached files, `003` adds projects, `004` remembers which app a chat uses, and `005` adds message versions (existing chats keep all their messages).
 
 ```bash
 mysql -u root -p < backend/db/migrations/001_add_chats.sql
 mysql -u root -p < backend/db/migrations/002_add_attachments.sql
 mysql -u root -p < backend/db/migrations/003_add_projects.sql
 mysql -u root -p < backend/db/migrations/004_add_chat_app.sql
+mysql -u root -p < backend/db/migrations/005_add_message_versions.sql
 ```
 
 In Git Bash, put `winpty` in front of `mysql` if the password prompt does not appear.

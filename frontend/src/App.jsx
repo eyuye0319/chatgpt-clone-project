@@ -6,8 +6,10 @@ import {
   getApps,
   getChats,
   getConversations,
+  getModels,
   getProjects,
   moveChatToProject,
+  regenerateAnswer,
   renameChat,
   renameProject,
   sendQuestion,
@@ -36,6 +38,12 @@ function App() {
   const [activeProjectId, setActiveProjectId] = useState(null); // for view 'project'
   const [deepResearch, setDeepResearch] = useState(false); // for the next question
   const [loadingText, setLoadingText] = useState(''); // shown while waiting
+  // Remembered in the browser (localStorage), like ChatGPT does
+  const [isSidebarOpen, setIsSidebarOpen] = useState(
+    () => localStorage.getItem('sidebarOpen') !== 'false',
+  );
+  const [models, setModels] = useState(null); // header model picker
+  const [modelId, setModelId] = useState(() => localStorage.getItem('model') || 'flash');
   const messagesEndRef = useRef(null);
   // The chat the user opened last. A slow request for an older chat
   // must not overwrite the messages of the chat opened after it.
@@ -94,6 +102,34 @@ function App() {
         if (!cancelled) setProjects(list);
       })
       .catch(error => console.error('Error loading projects:', error));
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem('sidebarOpen', String(isSidebarOpen));
+  }, [isSidebarOpen]);
+
+  useEffect(() => {
+    localStorage.setItem('model', modelId);
+  }, [modelId]);
+
+  // Models for the header picker. A remembered model that no longer
+  // exists falls back to the first one.
+  useEffect(() => {
+    let cancelled = false;
+
+    getModels()
+      .then(list => {
+        if (cancelled) return;
+        setModels(list);
+        setModelId(current =>
+          list.some(model => model.id === current) ? current : list[0]?.id || 'flash',
+        );
+      })
+      .catch(error => console.error('Error loading models:', error));
 
     return () => {
       cancelled = true;
@@ -336,6 +372,7 @@ function App() {
           deepResearch: research,
           projectId,
           appId,
+          model: modelId,
         });
       // Replace temp message with real ones
       setConversations(prev => {
@@ -365,9 +402,47 @@ function App() {
         id: Date.now() + 1,
         role: 'assistant',
         content: errorMessage,
+        isError: true, // not saved: no Copy / Regenerate buttons
       };
 
       setConversations(prev => [...prev, errorConversation]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // "Regenerate" under the last answer: ask again and replace that answer
+  const handleRegenerate = async () => {
+    if (isLoading || !activeChatId) return;
+    const chatId = activeChatId;
+    const previousAnswer = conversations[conversations.length - 1];
+
+    // Hide the old answer while the new one is being written
+    setConversations(prev => prev.slice(0, -1));
+    setLoadingText('');
+    setIsLoading(true);
+
+    try {
+      const answer = await regenerateAnswer(chatId, modelId);
+      if (latestChatRef.current === chatId) {
+        setConversations(prev => [...prev, answer]);
+      }
+    } catch (error) {
+      console.error('Error regenerating answer:', error);
+      // Keep the old answer and explain what went wrong
+      if (latestChatRef.current === chatId) {
+        setConversations(prev => [
+          ...prev,
+          previousAnswer,
+          {
+            id: Date.now(),
+            role: 'assistant',
+            content:
+              error.response?.data?.message || 'Could not regenerate the answer.',
+            isError: true,
+          },
+        ]);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -380,30 +455,40 @@ function App() {
 
   return (
     <div className='app'>
-      <Sidebar
-        chats={chats}
-        activeChatId={activeChatId}
-        onSelectChat={handleSelectChat}
-        onNewChat={handleNewChat}
-        onRenameChat={handleRenameChat}
-        onDeleteChat={handleDeleteChat}
-        onMoveChat={handleMoveChat}
-        activeView={view}
-        onOpenImages={handleOpenImages}
-        onStartDeepResearch={handleStartDeepResearch}
-        onOpenApps={handleOpenApps}
-        onOpenCodex={handleOpenCodex}
-        projects={projects}
-        activeProjectId={activeProjectId}
-        onOpenProject={handleOpenProject}
-        onCreateProject={handleCreateProject}
-        onRenameProject={handleRenameProject}
-        onDeleteProject={handleDeleteProject}
-        isBusy={isLoading}
-      />
+      {isSidebarOpen && (
+        <Sidebar
+          chats={chats}
+          activeChatId={activeChatId}
+          onSelectChat={handleSelectChat}
+          onNewChat={handleNewChat}
+          onRenameChat={handleRenameChat}
+          onDeleteChat={handleDeleteChat}
+          onMoveChat={handleMoveChat}
+          activeView={view}
+          onOpenImages={handleOpenImages}
+          onStartDeepResearch={handleStartDeepResearch}
+          onOpenApps={handleOpenApps}
+          onOpenCodex={handleOpenCodex}
+          projects={projects}
+          activeProjectId={activeProjectId}
+          onOpenProject={handleOpenProject}
+          onCreateProject={handleCreateProject}
+          onRenameProject={handleRenameProject}
+          onDeleteProject={handleDeleteProject}
+          onCloseSidebar={() => setIsSidebarOpen(false)}
+          isBusy={isLoading}
+        />
+      )}
 
       <main className='chat'>
-        <ChatHeader />
+        <ChatHeader
+          models={models}
+          modelId={modelId}
+          onModelChange={setModelId}
+          isSidebarOpen={isSidebarOpen}
+          onOpenSidebar={() => setIsSidebarOpen(true)}
+          onNewChat={handleNewChat}
+        />
 
         {view === 'apps' ? (
           <AppsPage apps={apps} hasError={appsError} onStartApp={handleStartApp} />
@@ -440,6 +525,7 @@ function App() {
               loadingText={loadingText}
               emptyTitle={pendingApp?.name}
               emptyText={pendingApp?.description}
+              onRegenerate={activeChatId ? handleRegenerate : undefined}
             />
 
             <ChatInput

@@ -160,6 +160,17 @@ check "POST invalid deepResearch flag" 400 \
   -H "Content-Type: application/json" \
   -d '{"question":"What is Git?","deepResearch":"yes"}'
 
+check "GET apps" 200 \
+  "$BASE_URL/api/chat/apps"
+
+check_body "GET apps returns an apps list" '"apps":\[' \
+  "$BASE_URL/api/chat/apps"
+
+check "POST with unknown app" 400 \
+  -X POST "$BASE_URL/api/chat/conversations" \
+  -H "Content-Type: application/json" \
+  -d '{"question":"What is Git?","appId":"spotify"}'
+
 check "GET unknown attachment" 404 \
   "$BASE_URL/api/chat/attachments/999999"
 

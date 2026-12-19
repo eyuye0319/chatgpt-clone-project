@@ -1,0 +1,76 @@
+# Deploying
+
+The app is deployed in three parts:
+
+| Part     | Service                                         | Folder      |
+| -------- | ----------------------------------------------- | ----------- |
+| Database | [TiDB Cloud](https://tidbcloud.com) (free, MySQL compatible) | –           |
+| Backend  | [Render](https://render.com) (free web service) | `backend/`  |
+| Frontend | [Vercel](https://vercel.com) (free)             | `frontend/` |
+
+Render has no free MySQL, so the database runs on TiDB Cloud. Aiven's free MySQL also works (see the note in step 1).
+
+Do the steps in this order: each one needs an address from the step before.
+
+## 1. Database (TiDB Cloud)
+
+1. Sign up at https://tidbcloud.com and create a free **Starter** (serverless) cluster.
+2. Click **Connect**. Choose **Public** endpoint and **General** connection, then **Generate password**. Copy the host, port (4000), user and password somewhere safe.
+3. Create the tables from your computer. In PowerShell, in the `backend` folder:
+
+   ```powershell
+   $env:DB_HOST="<host>"; $env:DB_PORT="4000"; $env:DB_USER="<user>"
+   $env:DB_PASSWORD="<password>"; $env:DB_NAME="chatgpt_clone"; $env:DB_SSL="true"
+   npm run db:setup
+   ```
+
+   It prints `Database ready. Tables: attachments, chats, conversations, projects`. These `$env:` values override your local `.env` only in this terminal window, so close the window afterwards.
+
+> **Aiven instead of TiDB:** also set `DB_SSL_CA` to the CA certificate from Aiven's overview page, on one line with `\n` in place of each line break.
+
+## 2. Backend (Render)
+
+1. Sign up at https://render.com with GitHub and click **New → Web Service**. Pick the `chatgpt-clone-project` repository.
+2. Settings:
+   - **Root Directory:** `backend`
+   - **Build Command:** `npm install`
+   - **Start Command:** `npm start`
+   - **Instance Type:** Free
+3. **Environment Variables:**
+
+   | Name                    | Value                                  |
+   | ----------------------- | -------------------------------------- |
+   | `DB_HOST`               | TiDB host                              |
+   | `DB_PORT`               | `4000`                                 |
+   | `DB_USER`               | TiDB user                              |
+   | `DB_PASSWORD`           | TiDB password                          |
+   | `DB_NAME`               | `chatgpt_clone`                        |
+   | `DB_SSL`                | `true`                                 |
+   | `GEMINI_API_KEY`        | your Gemini key                        |
+   | `GEMINI_MODEL`          | same as in your local `.env`           |
+   | `GEMINI_FALLBACK_MODEL` | same as in your local `.env`           |
+   | `CORS_ORIGIN`           | leave empty for now (set in step 4)    |
+
+   Don't set `PORT`: Render sets it.
+4. Click **Create Web Service**. When the log says `Connected to MySQL database`, open the address Render shows (like `https://chatgpt-clone-backend.onrender.com`). It should answer `ChatGPT Clone backend is running`.
+
+A free Render service sleeps after 15 minutes without visits, so the first request after a break takes about a minute.
+
+## 3. Frontend (Vercel)
+
+1. Sign up at https://vercel.com with GitHub and click **Add New → Project**. Import the `chatgpt-clone-project` repository.
+2. Settings:
+   - **Project Name:** this becomes the address, `<name>.vercel.app`, if that name is free.
+   - **Root Directory:** `frontend` (Vercel then detects Vite)
+   - **Environment Variable:** `VITE_API_URL` = your Render address plus `/api`, for example `https://chatgpt-clone-backend.onrender.com/api`
+3. Click **Deploy**.
+
+`frontend/vercel.json` sends every path to the React app, so share links (`/share/...`) open correctly.
+
+## 4. Connect them
+
+In Render, open the backend's **Environment** and set `CORS_ORIGIN` to your Vercel address, for example `https://your-name.vercel.app` (no `/` at the end). Save; Render restarts the backend. From then on, only your frontend can call the API from a browser.
+
+## Updating
+
+Every push to `main` redeploys both Render and Vercel automatically. If you change `VITE_API_URL`, redeploy the frontend in Vercel, because the address is built into the app.

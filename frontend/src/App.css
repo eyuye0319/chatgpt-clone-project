@@ -9,12 +9,17 @@
   --text-secondary: #b4b4b4;
   --border-color: rgba(255, 255, 255, 0.1);
   --accent-color: #10a37f;
+  /* Browser-drawn parts (scrollbars, form controls) use their dark look */
+  color-scheme: dark;
 }
 
 * {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
+  /* Thin dark scrollbars like ChatGPT, instead of the light Windows default */
+  scrollbar-width: thin;
+  scrollbar-color: #4a4a4a transparent;
 }
 
 body {

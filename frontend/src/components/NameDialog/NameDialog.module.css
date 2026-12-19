@@ -19,7 +19,7 @@
 .primary {
   padding: 8px 16px;
   background-color: var(--text-primary);
-  color: #171717;
+  color: var(--bg-main);
   border: none;
   border-radius: 999px;
   font-family: inherit;
@@ -29,7 +29,7 @@
 }
 
 .primary:hover:not(:disabled) {
-  background-color: #fff;
+  background-color: var(--strong-hover);
 }
 
 .primary:disabled {

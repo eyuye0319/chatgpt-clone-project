@@ -9,8 +9,30 @@
   --text-secondary: #b4b4b4;
   --border-color: rgba(255, 255, 255, 0.1);
   --accent-color: #10a37f;
+  --bg-menu: #303030; /* drop-down menus */
+  --bg-dialog: #2f2f2f; /* pop-up windows */
+  --bg-soft: rgba(255, 255, 255, 0.08); /* hover on menu items, inline code */
+  --bg-card-hover: #3a3a3a;
+  --strong-hover: #ffffff; /* hover on the main (filled) buttons */
   /* Browser-drawn parts (scrollbars, form controls) use their dark look */
   color-scheme: dark;
+}
+
+/* Light theme (Settings → Theme). Only the colors change; set on <html>. */
+:root[data-theme='light'] {
+  --bg-sidebar: #f9f9f9;
+  --bg-main: #ffffff;
+  --bg-input: #f4f4f4;
+  --bg-hover: #ececec;
+  --text-primary: #0d0d0d;
+  --text-secondary: #5d5d5d;
+  --border-color: rgba(0, 0, 0, 0.1);
+  --bg-menu: #ffffff;
+  --bg-dialog: #ffffff;
+  --bg-soft: rgba(0, 0, 0, 0.06);
+  --bg-card-hover: #e8e8e8;
+  --strong-hover: #2f2f2f;
+  color-scheme: light;
 }
 
 * {

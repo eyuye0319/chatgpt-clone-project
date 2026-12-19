@@ -205,6 +205,16 @@ check "Edit with invalid editMessageId" 400 \
   -H "Content-Type: application/json" \
   -d '{"question":"What is Git?","editMessageId":"abc"}'
 
+check "Switch version in unknown chat" 404 \
+  -X POST "$BASE_URL/api/chat/chats/999999/versions" \
+  -H "Content-Type: application/json" \
+  -d '{"messageId":1}'
+
+check "Switch version with invalid messageId" 400 \
+  -X POST "$BASE_URL/api/chat/chats/1/versions" \
+  -H "Content-Type: application/json" \
+  -d '{"messageId":"abc"}'
+
 check "GET unknown attachment" 404 \
   "$BASE_URL/api/chat/attachments/999999"
 

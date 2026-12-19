@@ -1,6 +1,8 @@
 const Conversation = require("../models/conversationModel");
 const Chat = require("../models/chatModel");
+const Attachment = require("../models/attachmentModel");
 const { generateAnswer } = require("../services/geminiService");
+const { parseAttachments } = require("../utils/attachments");
 
 const MAX_QUESTION_LENGTH = 4000; // protect against huge requests
 const HISTORY_LIMIT = 10; // how many previous messages to send as context
@@ -56,6 +58,14 @@ const getConversations = async (req, res) => {
     ? await Conversation.findByChat(chatId)
     : await Conversation.findAll();
 
+  // Add the attached files' info (not the bytes) to each message
+  const attachmentsByMessage = await Attachment.findInfoByConversationIds(
+    conversations.map((message) => message.id)
+  );
+  for (const message of conversations) {
+    message.attachments = attachmentsByMessage[message.id] || [];
+  }
+
   res.status(200).json({
     success: true,
     data: { conversations },
@@ -103,6 +113,23 @@ const createConversation = async (req, res) => {
       .json({ success: false, message: "chatId must be a positive number." });
   }
 
+  // attachments and thinking are optional (from the "+" menu)
+  const { files, error: attachmentError } = parseAttachments(
+    req.body.attachments
+  );
+
+  if (attachmentError) {
+    return res.status(400).json({ success: false, message: attachmentError });
+  }
+
+  const thinking = req.body.thinking ?? false;
+
+  if (typeof thinking !== "boolean") {
+    return res
+      .status(400)
+      .json({ success: false, message: "thinking must be true or false." });
+  }
+
   const existingChat = chatId ? await Chat.findById(chatId) : null;
 
   if (chatId && !existingChat) {
@@ -115,7 +142,7 @@ const createConversation = async (req, res) => {
   // ---- 3. Ask Gemini ----
   let answer;
   try {
-    answer = await generateAnswer(history, trimmedQuestion);
+    answer = await generateAnswer(history, trimmedQuestion, { files, thinking });
   } catch (error) {
     // Log the real reason for the developer, send a safe message to the user
     console.error(
@@ -136,6 +163,12 @@ const createConversation = async (req, res) => {
     "user",
     trimmedQuestion,
     chat.id
+  );
+  // Files are saved with the question; the response only carries their
+  // id/name/type, the browser loads the file itself from /attachments/:id
+  userConversation.attachments = await Attachment.createMany(
+    userConversation.id,
+    files
   );
   const assistantConversation = await Conversation.create(
     "assistant",

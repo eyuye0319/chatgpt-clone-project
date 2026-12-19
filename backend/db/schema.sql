@@ -22,3 +22,15 @@ CREATE TABLE IF NOT EXISTS conversations (
   CONSTRAINT fk_conversations_chat
     FOREIGN KEY (chat_id) REFERENCES chats(id) ON DELETE CASCADE
 );
+
+-- Files (images, PDFs) attached to a message
+CREATE TABLE IF NOT EXISTS attachments (
+  id              INT AUTO_INCREMENT PRIMARY KEY,
+  conversation_id INT NOT NULL,
+  name            VARCHAR(255) NOT NULL,
+  mime_type       VARCHAR(100) NOT NULL,
+  data            LONGBLOB NOT NULL,
+  created_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_attachments_conversation
+    FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE CASCADE
+);

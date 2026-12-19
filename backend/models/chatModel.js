@@ -11,12 +11,21 @@ const makeTitle = (question) => {
     : singleLine;
 };
 
-// All chats, most recently used first (for the sidebar).
+// All chats that are not archived, most recently used first (for the sidebar).
 // project_id tells which project a chat is in (null = none, shown in Recents).
 // app_id tells which app the chat was started with (null = a normal chat).
+// share_token is set when the chat has a shared link.
 const findAll = async () => {
   const [rows] = await db.query(
-    "SELECT id, title, project_id, app_id, created_at, updated_at FROM chats ORDER BY updated_at DESC, id DESC"
+    "SELECT id, title, project_id, app_id, share_token, created_at, updated_at FROM chats WHERE archived_at IS NULL ORDER BY updated_at DESC, id DESC"
+  );
+  return rows;
+};
+
+// Archived chats, most recently archived first (Settings → Archived chats)
+const findArchived = async () => {
+  const [rows] = await db.query(
+    "SELECT id, title, project_id, app_id, share_token, archived_at FROM chats WHERE archived_at IS NOT NULL ORDER BY archived_at DESC, id DESC"
   );
   return rows;
 };
@@ -26,13 +35,16 @@ const findAll = async () => {
 const search = async (text, limit = 50) => {
   const pattern = `%${text.replace(/[\\%_]/g, "\\$&")}%`;
   const [rows] = await db.query(
-    `SELECT c.id, c.title, c.project_id, c.app_id, c.created_at, c.updated_at
+    `SELECT c.id, c.title, c.project_id, c.app_id, c.share_token, c.created_at, c.updated_at
      FROM chats c
-     WHERE c.title LIKE ?
-        OR EXISTS (
-          SELECT 1 FROM conversations m
-          WHERE m.chat_id = c.id AND m.content LIKE ?
-        )
+     WHERE c.archived_at IS NULL
+       AND (
+         c.title LIKE ?
+         OR EXISTS (
+           SELECT 1 FROM conversations m
+           WHERE m.chat_id = c.id AND m.content LIKE ?
+         )
+       )
      ORDER BY c.updated_at DESC, c.id DESC
      LIMIT ?`,
     [pattern, pattern, limit]
@@ -43,7 +55,7 @@ const search = async (text, limit = 50) => {
 // One chat by id, or undefined if it does not exist
 const findById = async (id) => {
   const [rows] = await db.query(
-    "SELECT id, title, project_id, app_id, current_message_id FROM chats WHERE id = ?",
+    "SELECT id, title, project_id, app_id, current_message_id, archived_at, share_token FROM chats WHERE id = ?",
     [id]
   );
   return rows[0];
@@ -88,7 +100,6 @@ const remove = async (id) => {
   return result.affectedRows > 0;
 };
 
-// Mark a chat as just used, so it moves to the top of the list
 // Remember which version of the chat is shown: the id of its last message.
 // updated_at is kept, so switching versions does not reorder Recents.
 const setCurrentMessage = async (id, messageId) => {
@@ -98,14 +109,47 @@ const setCurrentMessage = async (id, messageId) => {
   );
 };
 
+// Archive (hide from Recents) or unarchive a chat. updated_at is kept.
+const setArchived = async (id, archived) => {
+  await db.query(
+    "UPDATE chats SET archived_at = IF(?, CURRENT_TIMESTAMP, NULL), updated_at = updated_at WHERE id = ?",
+    [archived, id]
+  );
+};
+
+// Shared link: save the random token and the last message the link shows.
+// token null = stop sharing.
+const setShare = async (id, token, messageId) => {
+  await db.query(
+    "UPDATE chats SET share_token = ?, shared_message_id = ?, updated_at = updated_at WHERE id = ?",
+    [token, messageId, id]
+  );
+};
+
+// The chat of a shared link, or undefined
+const findByShareToken = async (token) => {
+  const [rows] = await db.query(
+    "SELECT id, title, shared_message_id FROM chats WHERE share_token = ?",
+    [token]
+  );
+  return rows[0];
+};
+
+// A new message moves the chat to the top of Recents
+// (a chat you continue after archiving it comes back to Recents)
 const touch = async (id) => {
-  await db.query("UPDATE chats SET updated_at = CURRENT_TIMESTAMP WHERE id = ?", [
-    id,
-  ]);
+  await db.query(
+    "UPDATE chats SET updated_at = CURRENT_TIMESTAMP, archived_at = NULL WHERE id = ?",
+    [id]
+  );
 };
 
 module.exports = {
   setCurrentMessage,
+  setArchived,
+  setShare,
+  findByShareToken,
+  findArchived,
   findAll,
   search,
   findById,

@@ -136,7 +136,7 @@
   padding: 0.2em 0.4em;
   margin: 0;
   font-size: 85%;
-  background-color: rgba(255, 255, 255, 0.1);
+  background-color: var(--bg-soft);
   border-radius: 6px;
   font-family:
     ui-monospace,
@@ -154,6 +154,7 @@
   font-size: 85%;
   line-height: 1.45;
   background-color: #0d0d0d;
+  color: #ececec; /* code boxes stay dark in the light theme too */
   border-radius: 6px;
   margin-bottom: 16px;
 }
@@ -226,7 +227,7 @@
 }
 
 .markdownBody th {
-  background-color: rgba(255, 255, 255, 0.05);
+  background-color: var(--bg-soft);
   font-weight: 600;
 }
 
@@ -302,6 +303,7 @@
   margin-bottom: 16px;
   overflow: hidden;
   background-color: #0d0d0d;
+  color: #ececec; /* code boxes stay dark in the light theme too */
   border-radius: 8px;
   font-size: 85%;
   line-height: 1.45;
@@ -314,7 +316,7 @@
   padding: 6px 12px 6px 16px;
   background-color: #2f2f2f;
   font-size: 12px;
-  color: var(--text-secondary);
+  color: #b4b4b4;
 }
 
 .codeCopy {
@@ -325,14 +327,14 @@
   background: none;
   border: none;
   border-radius: 6px;
-  color: var(--text-secondary);
+  color: #b4b4b4;
   font-family: inherit;
   font-size: 12px;
   cursor: pointer;
 }
 
 .codeCopy:hover {
-  color: var(--text-primary);
+  color: #ffffff;
 }
 
 /* The code inside a block is not inline code: no grey box around it */

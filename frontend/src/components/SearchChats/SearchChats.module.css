@@ -15,7 +15,7 @@
   max-height: 70vh;
   display: flex;
   flex-direction: column;
-  background-color: #2f2f2f;
+  background-color: var(--bg-dialog);
   border: 1px solid var(--border-color);
   border-radius: 16px;
   box-shadow: 0 16px 48px rgba(0, 0, 0, 0.5);
@@ -55,7 +55,7 @@
 }
 
 .closeBtn:hover {
-  background-color: rgba(255, 255, 255, 0.08);
+  background-color: var(--bg-soft);
   color: var(--text-primary);
 }
 
@@ -92,7 +92,7 @@
 }
 
 .item:hover {
-  background-color: rgba(255, 255, 255, 0.08);
+  background-color: var(--bg-soft);
 }
 
 /* Long titles end with "..." */

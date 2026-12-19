@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  Archive,
   ChevronLeft,
   ChevronRight,
   FolderClosed,
@@ -7,6 +8,7 @@ import {
   FolderMinus,
   MoreHorizontal,
   Pencil,
+  Share,
   Trash2,
 } from 'lucide-react';
 import styles from './ChatItem.module.css';
@@ -14,8 +16,8 @@ import styles from './ChatItem.module.css';
 const MAX_TITLE_LENGTH = 100; // same limit as the backend
 
 // One row in the sidebar with a "..." menu like ChatGPT:
-// Rename (edit the title in place), Move to project (chats only),
-// and Delete (asks first, in the Sidebar).
+// Share and Archive (chats only), Rename (edit the title in place),
+// Move to project (chats only), and Delete (asks first, in the Sidebar).
 // Used for chats ({ id, title, project_id }) and for projects ({ id, title }).
 export default function ChatItem({
   chat,
@@ -27,6 +29,8 @@ export default function ChatItem({
   onDelete,
   projects, // chats only: the projects it can be moved to
   onMove, // chats only: (chatId, projectId or null)
+  onShare, // chats only: (chat) opens the Share window
+  onArchive, // chats only: (chatId) hide it from Recents
 }) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [menuPage, setMenuPage] = useState('main'); // 'main' or 'move'
@@ -181,6 +185,20 @@ export default function ChatItem({
 
       {isMenuOpen && menuPage === 'main' && (
         <div className={styles.menu} ref={menuRef} role='menu'>
+          {onShare && (
+            <button
+              type='button'
+              className={styles.menuItem}
+              role='menuitem'
+              onClick={() => {
+                setIsMenuOpen(false);
+                onShare(chat);
+              }}
+            >
+              <Share size={16} />
+              <span>Share</span>
+            </button>
+          )}
           <button type='button' className={styles.menuItem} role='menuitem' onClick={startRename}>
             <Pencil size={16} />
             <span>Rename</span>
@@ -195,6 +213,20 @@ export default function ChatItem({
               <FolderInput size={16} />
               <span>Move to project</span>
               <ChevronRight size={16} className={styles.menuArrow} />
+            </button>
+          )}
+          {onArchive && (
+            <button
+              type='button'
+              className={styles.menuItem}
+              role='menuitem'
+              onClick={() => {
+                setIsMenuOpen(false);
+                onArchive(chat.id);
+              }}
+            >
+              <Archive size={16} />
+              <span>Archive</span>
             </button>
           )}
           <button

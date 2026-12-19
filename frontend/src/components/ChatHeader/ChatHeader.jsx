@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, ChevronDown, PanelLeftOpen, SquarePen } from 'lucide-react';
+import { Check, ChevronDown, PanelLeftOpen, Share, SquarePen } from 'lucide-react';
 import styles from './ChatHeader.module.css';
 
 // Top bar: the model picker (like ChatGPT's "ChatGPT ˅" menu) and,
 // when the sidebar is hidden, buttons to open it and to start a new chat.
+// On the right: Share (when a chat is open) and the avatar, which opens Settings.
 export default function ChatHeader({
   models, // [{ id, name, description, model }] from the backend; null while loading
   modelId,
@@ -11,6 +12,8 @@ export default function ChatHeader({
   isSidebarOpen,
   onOpenSidebar,
   onNewChat,
+  onShare, // only passed while a saved chat is open
+  onOpenSettings,
 }) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const pickerRef = useRef(null);
@@ -100,7 +103,21 @@ export default function ChatHeader({
       </div>
 
       <div className={styles.right}>
-        <div className={styles.avatar}>IT</div>
+        {onShare && (
+          <button type='button' className={styles.shareBtn} onClick={onShare}>
+            <Share size={16} />
+            <span>Share</span>
+          </button>
+        )}
+        <button
+          type='button'
+          className={styles.avatar}
+          title='Settings'
+          aria-label='Settings'
+          onClick={onOpenSettings}
+        >
+          IT
+        </button>
       </div>
     </header>
   );

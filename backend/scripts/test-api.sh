@@ -215,6 +215,29 @@ check "Switch version with invalid messageId" 400 \
   -H "Content-Type: application/json" \
   -d '{"messageId":"abc"}'
 
+check "GET archived chats" 200 \
+  "$BASE_URL/api/chat/chats?archived=true"
+
+check "GET chats with invalid archived" 400 \
+  "$BASE_URL/api/chat/chats?archived=maybe"
+
+check "Archive with non-boolean" 400 \
+  -X PATCH "$BASE_URL/api/chat/chats/1" \
+  -H "Content-Type: application/json" \
+  -d '{"archived":"yes"}'
+
+check "Share unknown chat" 404 \
+  -X POST "$BASE_URL/api/chat/chats/999999/share"
+
+check "Delete link of unknown chat" 404 \
+  -X DELETE "$BASE_URL/api/chat/chats/999999/share"
+
+check "Open unknown shared link" 404 \
+  "$BASE_URL/api/chat/share/AAAAAAAAAAAAAAAAAAAAAA"
+
+check "Open malformed shared link" 404 \
+  "$BASE_URL/api/chat/share/not-a-token"
+
 check "GET unknown attachment" 404 \
   "$BASE_URL/api/chat/attachments/999999"
 

@@ -1,0 +1,83 @@
+.note {
+  margin: 0 0 20px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.linkRow {
+  display: flex;
+  gap: 8px;
+  padding: 6px 6px 6px 14px;
+  background-color: var(--bg-main);
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+}
+
+.link {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: none;
+  outline: none;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 14px;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.primary,
+.secondary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* Filled main button, like ChatGPT's "Copy link" */
+.primary {
+  background-color: var(--text-primary);
+  color: var(--bg-main);
+  border: none;
+}
+
+.primary:hover:not(:disabled) {
+  background-color: var(--strong-hover);
+}
+
+.secondary {
+  background: none;
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+}
+
+.secondary:hover:not(:disabled) {
+  background-color: var(--bg-soft);
+}
+
+.danger {
+  color: #f87171;
+}
+
+.primary:disabled,
+.secondary:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.error {
+  margin: 12px 0 0;
+  font-size: 14px;
+  color: #f87171;
+}

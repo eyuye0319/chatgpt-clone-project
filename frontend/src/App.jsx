@@ -13,6 +13,7 @@ import {
   switchVersion,
   renameChat,
   renameProject,
+  setChatArchived,
   streamQuestion,
 } from './api/chatApi';
 import Sidebar from './components/Sidebar/Sidebar';
@@ -23,6 +24,9 @@ import ImageGallery from './components/ImageGallery/ImageGallery';
 import ProjectView from './components/ProjectView/ProjectView';
 import AppsPage from './components/AppsPage/AppsPage';
 import CodexPage from './components/CodexPage/CodexPage';
+import ShareDialog from './components/ShareDialog/ShareDialog';
+import SettingsDialog from './components/SettingsDialog/SettingsDialog';
+import { applyTheme, getThemeChoice } from './theme';
 import './App.css';
 
 // Shown (and saved by the backend) when Stop is pressed before any text arrived
@@ -48,6 +52,9 @@ function App() {
   );
   const [models, setModels] = useState(null); // header model picker
   const [modelId, setModelId] = useState(() => localStorage.getItem('model') || 'flash');
+  const [shareTarget, setShareTarget] = useState(null); // chat in the Share window
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [theme, setTheme] = useState(getThemeChoice); // 'system' | 'dark' | 'light'
   const messagesEndRef = useRef(null);
   // The chat the user opened last. A slow request for an older chat
   // must not overwrite the messages of the chat opened after it.
@@ -311,8 +318,9 @@ function App() {
   };
 
   // "..." menu → Delete (after "Delete chat?" was confirmed)
+  // Returns true when the chat was deleted (used by Settings → Archived chats)
   const handleDeleteChat = async chatId => {
-    if (isLoading) return; // the answer being written may belong to this chat
+    if (isLoading) return false; // the answer being written may belong to this chat
     try {
       await deleteChat(chatId);
       setChats(prev => prev.filter(chat => chat.id !== chatId));
@@ -322,10 +330,62 @@ function App() {
         setActiveChatId(null);
         setConversations([]);
       }
+      return true;
     } catch (error) {
       console.error('Error deleting chat:', error);
       alert(error.response?.data?.message || 'Could not delete the chat.');
+      return false;
     }
+  };
+
+  // "..." menu → Archive: hide the chat from Recents (Settings lists it)
+  const handleArchiveChat = async chatId => {
+    if (isLoading) return;
+    try {
+      await setChatArchived(chatId, true);
+      setChats(prev => prev.filter(chat => chat.id !== chatId));
+      // The open chat was archived: show an empty new chat instead
+      if (chatId === activeChatId) {
+        latestChatRef.current = null;
+        setActiveChatId(null);
+        setConversations([]);
+      }
+    } catch (error) {
+      console.error('Error archiving chat:', error);
+      alert(error.response?.data?.message || 'Could not archive the chat.');
+    }
+  };
+
+  // Settings → Unarchive: back to Recents. Returns true when it worked.
+  const handleUnarchiveChat = async chatId => {
+    try {
+      await setChatArchived(chatId, false);
+      setChats(await getChats());
+      return true;
+    } catch (error) {
+      console.error('Error unarchiving chat:', error);
+      alert(error.response?.data?.message || 'Could not unarchive the chat.');
+      return false;
+    }
+  };
+
+  // Settings → click an archived chat: open it (it stays archived until
+  // you continue it or unarchive it)
+  const handleOpenArchivedChat = chatId => {
+    setIsSettingsOpen(false);
+    handleSelectChat(chatId);
+  };
+
+  // Share window created or deleted a link: remember it in the chat list
+  const handleShareChange = (chatId, token) => {
+    setChats(prev =>
+      prev.map(chat => (chat.id === chatId ? { ...chat, share_token: token } : chat)),
+    );
+  };
+
+  const handleThemeChange = choice => {
+    setTheme(choice);
+    applyTheme(choice);
   };
 
   useEffect(() => {
@@ -333,8 +393,8 @@ function App() {
   }, [conversations, isLoading, view]);
 
   // options from the "+" menu: { attachments: [{name, mimeType, data, previewUrl}], thinking }
-  // editMessageId: "Edit" on a saved question; the new question replaces it
-  // and everything after it (its files are kept by the backend)
+  // editMessageId: "Edit" on a saved question; the new question becomes
+  // another version of it (its files are kept by the backend)
   const handleSendMessage = async (
     question,
     {
@@ -583,6 +643,7 @@ function App() {
   };
 
   const activeProject = projects.find(project => project.id === activeProjectId);
+  const activeChat = chats.find(chat => chat.id === activeChatId); // for Share
   // The app chosen for the new chat that is about to start (shown as a pill)
   const pendingApp =
     activeChatId === null ? apps?.find(app => app.id === activeAppId) : undefined;
@@ -598,6 +659,8 @@ function App() {
           onRenameChat={handleRenameChat}
           onDeleteChat={handleDeleteChat}
           onMoveChat={handleMoveChat}
+          onShareChat={setShareTarget}
+          onArchiveChat={handleArchiveChat}
           activeView={view}
           onOpenImages={handleOpenImages}
           onStartDeepResearch={handleStartDeepResearch}
@@ -622,6 +685,10 @@ function App() {
           isSidebarOpen={isSidebarOpen}
           onOpenSidebar={() => setIsSidebarOpen(true)}
           onNewChat={handleNewChat}
+          onShare={
+            view === 'chat' && activeChat ? () => setShareTarget(activeChat) : undefined
+          }
+          onOpenSettings={() => setIsSettingsOpen(true)}
         />
 
         {view === 'apps' ? (
@@ -639,6 +706,8 @@ function App() {
             onSelectChat={handleSelectChat}
             onRenameChat={handleRenameChat}
             onMoveChat={handleMoveChat}
+            onShareChat={setShareTarget}
+            onArchiveChat={handleArchiveChat}
             onDeleteChat={handleDeleteChat}
             isBusy={isLoading}
           >
@@ -678,6 +747,25 @@ function App() {
           </>
         )}
       </main>
+
+      {shareTarget && (
+        <ShareDialog
+          chat={shareTarget}
+          onChange={handleShareChange}
+          onClose={() => setShareTarget(null)}
+        />
+      )}
+
+      {isSettingsOpen && (
+        <SettingsDialog
+          theme={theme}
+          onThemeChange={handleThemeChange}
+          onOpenChat={handleOpenArchivedChat}
+          onUnarchive={handleUnarchiveChat}
+          onDeleteChat={handleDeleteChat}
+          onClose={() => setIsSettingsOpen(false)}
+        />
+      )}
     </div>
   );
 }

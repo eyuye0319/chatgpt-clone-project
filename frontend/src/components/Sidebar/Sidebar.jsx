@@ -24,6 +24,8 @@ export default function Sidebar({
   onRenameChat,
   onDeleteChat,
   onMoveChat,
+  onShareChat, // (chat) open the Share window
+  onArchiveChat, // (chatId)
   activeView, // 'chat', 'images', 'project', 'apps' or 'codex'
   onOpenImages,
   onStartDeepResearch,
@@ -201,6 +203,8 @@ export default function Sidebar({
               onDelete={setChatToDelete}
               projects={projects}
               onMove={onMoveChat}
+              onShare={onShareChat}
+              onArchive={onArchiveChat}
             />
           ))}
         </div>

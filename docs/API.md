@@ -8,12 +8,13 @@ All responses are JSON and include a `success` field. Errors also include a `mes
 
 ## GET `/chat/chats`
 
-Returns all chats, most recently used first. The sidebar shows them under **Recents**.
+Returns all chats that are not archived, most recently used first. The sidebar shows them under **Recents**. Each chat has `share_token` (`null` when it has no shared link).
 
 ### Query parameters
 
 | Name     | Required | Rules |
 | -------- | -------- | ----- |
+| `archived` | No     | `true` returns the **archived** chats instead (Settings → Archived chats), most recently archived first. `400` for anything other than `true` or `false`. |
 | `search` | No       | Text, at most 100 characters. Returns only chats whose title **or any message** contains it (case-insensitive). Empty or spaces only → all chats. Used by **Search chats** (Ctrl+K). |
 
 Example: `GET /chat/chats?search=docker`. `%` and `_` are searched as normal characters, and the text is passed to MySQL as a parameter, never pasted into the SQL. At most 50 results.
@@ -50,22 +51,24 @@ A chat's `title` is its first question, shortened to 50 characters. `updated_at`
 
 ## PATCH `/chat/chats/:id`
 
-Renames a chat and/or moves it into or out of a project (sidebar **"..." → Rename** and **"..." → Move to project**). The chat keeps its place in Recents: `updated_at` does not change.
+Renames a chat, moves it into or out of a project, and/or archives it (sidebar **"..." → Rename**, **Move to project** and **Archive**). The chat keeps its place in Recents: `updated_at` does not change.
 
 ### Request body
 
-Send `title`, `projectId`, or both:
+Send `title`, `projectId` and/or `archived`:
 
 ```json
 { "title": "Docker basics" }
 { "projectId": 3 }
 { "projectId": null }
+{ "archived": true }
 ```
 
 | Field       | Rules |
 | ----------- | ----- |
 | `title`     | Text, at most 100 characters. Extra spaces and line breaks are collapsed into single spaces. |
 | `projectId` | A project id moves the chat into that project; `null` takes it out (back to Recents). |
+| `archived`  | `true` hides the chat from Recents and search; `false` brings it back. Sending a new question in an archived chat also brings it back. |
 
 ### Response `200 OK`
 
@@ -77,6 +80,41 @@ Send `title`, `projectId`, or both:
 ```
 
 Errors: `400` for an invalid id, title or projectId, or when neither field is sent; `404` when the chat or the project does not exist.
+
+---
+
+## Shared links
+
+**Share** (header button or **"..." → Share**) creates a read-only link like ChatGPT's: `/share/<token>` in the browser. The token is 16 random bytes (22 characters), so links cannot be guessed. The link shows the chat **as it was when the link was created or updated**: messages sent later are not shared.
+
+> This app has no user accounts, so anyone who can open the app could also open its chats. The link only matters once the app is online; then anyone with the link can read that one chat.
+
+### POST `/chat/chats/:id/share`
+
+Creates the link, or updates it to include the newest messages (the token stays the same). Response: `{ "shareToken": "rQaFYsaqa12mqhnihWPm8g" }`. Errors: `400` for an invalid id or a chat with no messages, `404` when the chat does not exist.
+
+### DELETE `/chat/chats/:id/share`
+
+Deletes the link; it stops working at once. `404` when the chat does not exist.
+
+### GET `/chat/share/:token`
+
+Used by the read-only page. Returns only the title and the shared messages (role, content and file info), nothing else about the chat:
+
+```json
+{
+  "success": true,
+  "data": {
+    "title": "What is npm?",
+    "conversations": [
+      { "id": 1, "role": "user", "content": "What is npm?", "attachments": [] },
+      { "id": 2, "role": "assistant", "content": "npm is...", "attachments": [] }
+    ]
+  }
+}
+```
+
+`404` for an unknown, deleted or malformed link.
 
 ---
 

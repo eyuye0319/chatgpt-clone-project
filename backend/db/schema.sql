@@ -18,8 +18,12 @@ CREATE TABLE IF NOT EXISTS chats (
   project_id INT NULL,
   app_id     VARCHAR(50) NULL, -- e.g. "sql-helper"; rules are in services/apps.js
   current_message_id INT NULL, -- last message of the version being shown
+  archived_at TIMESTAMP NULL, -- archived chats are hidden from Recents
+  share_token VARCHAR(32) NULL, -- random id in the shared link /share/<token>
+  shared_message_id INT NULL, -- the shared link shows the chat up to here
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE INDEX idx_chats_share_token (share_token),
   -- Deleting a project keeps its chats (they leave the project)
   CONSTRAINT fk_chats_project
     FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE SET NULL

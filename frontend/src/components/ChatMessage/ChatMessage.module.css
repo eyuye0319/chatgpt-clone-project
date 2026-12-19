@@ -29,14 +29,31 @@
   background-color: #10a37f;
 }
 
+/* The message and the buttons under it */
+.body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.message.user .body {
+  align-items: flex-end;
+  max-width: 80%;
+}
+
+.message.assistant .body {
+  flex: 1;
+}
+
 .content {
   background-color: var(--bg-input);
   padding: 12px 16px;
   border-radius: 16px;
   font-size: 15px;
   line-height: 1.6;
-  max-width: 80%;
+  max-width: 100%;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .message.assistant .content {
@@ -211,4 +228,91 @@
 .markdownBody th {
   background-color: rgba(255, 255, 255, 0.05);
   font-weight: 600;
+}
+
+/* Copy / Read aloud / Regenerate under a message */
+.actions {
+  display: flex;
+  gap: 2px;
+  margin-top: 6px;
+}
+
+/* On your own messages the buttons only show on hover, like ChatGPT */
+.userActions {
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.message:hover .userActions,
+.userActions:focus-within {
+  opacity: 1;
+}
+
+.actionBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  background: none;
+  border: none;
+  border-radius: 8px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.actionBtn:hover {
+  background-color: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+/* Code block: a bar with the language and "Copy", then the code */
+.codeBlock {
+  margin-bottom: 16px;
+  overflow: hidden;
+  background-color: #0d0d0d;
+  border-radius: 8px;
+  font-size: 85%;
+  line-height: 1.45;
+}
+
+.codeBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px 6px 16px;
+  background-color: #2f2f2f;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.codeCopy {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  background: none;
+  border: none;
+  border-radius: 6px;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.codeCopy:hover {
+  color: var(--text-primary);
+}
+
+/* The code inside a block is not inline code: no grey box around it */
+.codeBlock code,
+.plainBlock code {
+  padding: 0;
+  font-size: inherit;
+  background-color: transparent;
+  border-radius: 0;
+}
+
+/* Fenced code without a language name: same dark box, no colors */
+.plainBlock {
+  white-space: pre;
 }

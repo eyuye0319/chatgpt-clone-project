@@ -88,3 +88,33 @@ Backend on `http://localhost:3777`, React app on `http://localhost:5173`.
 | 4 | Previous conversations after a refresh            | GET returns all saved messages                        | ✅ GET returns the browser messages |
 | 5 | CORS preflight from `localhost:5173`              | Backend allows the React origin                       | ✅ 204 |
 | 6 | Backend stopped, then ask a question              | "There was an error generating a response." in chat   | ⏳ To test |
+
+### Multiple chats (2026-12-19, branch `feature/multiple-chats`)
+
+**Database**
+
+| # | Test                                                        | Result |
+| - | ----------------------------------------------------------- | ------ |
+| 1 | Migration `001_add_chats.sql` on the existing database      | ✅ All 26 messages kept and moved into chat 1, "Earlier conversation" |
+| 2 | Fresh install with `schema.sql` (throwaway database)        | ✅ Same tables and foreign key as the migrated database |
+| 3 | `clear-conversations.sql` (throwaway database)              | ✅ 0 chats, 0 messages, ids restart at 1 |
+
+**API**
+
+| # | Request                                                | Expected                              | Result |
+| - | ------------------------------------------------------ | ------------------------------------- | ------ |
+| 1 | `GET /api/chat/chats`                                  | 200, chats newest first               | ✅ Pass |
+| 2 | `POST` question without `chatId`                       | 201, new chat titled after question   | ✅ Chat 2 created, long title shortened with "…" |
+| 3 | `POST` follow-up with `chatId: 2`                      | Uses only chat 2's history            | ✅ "Give me an example of that" returned a closure example |
+| 4 | `GET /api/chat/conversations?chatId=2`                 | Only chat 2's messages                | ✅ 4 messages |
+| 5 | `GET` / `POST` with `chatId: 999`                      | 404 "Chat not found."                 | ✅ Pass |
+| 6 | `chatId` = `abc`, `-2`, `1.5`, `"x"`                   | 400 "chatId must be a positive number." | ✅ Pass |
+| 7 | `GET /api/chat/conversations` without `chatId`         | 200, all messages (unchanged)         | ✅ Pass |
+| 8 | `npm run test:api`                                     | All checks pass                       | ✅ 13/13 |
+
+**Frontend**
+
+| # | Check                                                  | Result |
+| - | ------------------------------------------------------ | ------ |
+| 1 | ESLint and production build                            | ✅ No errors |
+| 2 | Recents list, New chat, switching chats in the browser | ⏳ To test by hand |

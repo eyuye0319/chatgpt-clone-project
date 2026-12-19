@@ -12,7 +12,7 @@ The React frontend was provided by Evangadi Education. This project adds the bac
 - Off-topic questions get a polite rejection.
 - Follow-up questions understand earlier messages in the same chat.
 - **Multiple chats:** "New chat" starts a fresh conversation, and the sidebar's **Recents** list reopens earlier chats. Each chat is titled after its first question.
-- **Search chats** (sidebar or **Ctrl+K**): finds chats by title or by words in their messages.
+- **Search chats** (magnifier at the top of the sidebar, or **Ctrl+K**): finds chats by title or by words in their messages.
 - **Images:** a gallery of every image attached in your chats; click one to open its chat.
 - **Projects:** folders for chats. Create a project, start a chat inside it, or move chats in and out with **"..." → Move to project**. Deleting a project keeps its chats.
 - **Deep research** (sidebar or + menu): the next answer is a long, structured report with a summary, comparison table, examples and recommendations. It uses the AI's own knowledge, because web search is not in the Gemini free tier.
@@ -23,7 +23,8 @@ The React frontend was provided by Evangadi Education. This project adds the bac
 - **Answers appear word by word** (streaming), like ChatGPT. The **■ Stop** button ends an answer early; the part already written is kept.
 - **Share a chat:** the **Share** button (header or "..." menu) creates a read-only link, like ChatGPT. The link shows the chat as it was when shared; **Update link** adds newer messages and **Delete link** turns it off.
 - **Archive chats:** "..." → **Archive** hides a chat from Recents. Settings lists archived chats to open, unarchive or delete them.
-- **Settings** (click the avatar): **Theme** (System, Dark or Light) and **Archived chats**.
+- **ChatGPT-style layout:** black dark theme, a new chat shows the greeting with the input box in the middle, and the sidebar keeps its top (name, search, close) and the profile row in place while the list scrolls.
+- **Settings** (click **Guest** at the bottom of the sidebar): **Theme** (System, Dark or Light) and **Archived chats**.
 - **Versions ("< 2/3 >"):** Regenerate and Edit keep the old version. The arrows under a message switch between its versions, together with everything that followed, like ChatGPT.
 - **Edit a sent question:** hover your message and click the pencil, change the text, then **Send** (or Enter; Escape cancels). The new question gets a fresh answer; the old one stays available as version 1.
 - **Under each answer:** Copy, Read aloud (the browser speaks the answer) and, on the last answer, **Regenerate**. Code blocks have their own **Copy** button.
@@ -33,7 +34,7 @@ The React frontend was provided by Evangadi Education. This project adds the bac
 - **Rename and delete chats** from the **"..."** menu next to each chat, like ChatGPT. Deleting asks first and also removes the chat's messages and files.
 - **"+" menu like ChatGPT:**
   - **Add photos & files:** attach up to 3 images (PNG, JPEG, WebP) or PDFs, for example a screenshot of an error, and ask about them.
-  - **Thinking:** the model thinks longer before answering, for harder questions.
+  - **Thinking:** the model thinks longer before answering, for harder questions. Also the **Think** button in the input box.
   - **Deep research:** a long, structured report (see above).
   - *Create image* and *Web search* are shown disabled: they are not included in the Gemini free tier.
 

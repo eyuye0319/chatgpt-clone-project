@@ -5,13 +5,21 @@ import styles from './PlusMenu.module.css';
 // The menu that opens from the "+" button in the chat input.
 // Only "Add photos & files" and "Thinking" work on the Gemini free tier;
 // the other two are shown disabled so nothing pretends to work.
-export default function PlusMenu({ onAddFiles, thinking, onToggleThinking, onClose }) {
+export default function PlusMenu({
+  onAddFiles,
+  thinking,
+  onToggleThinking,
+  onClose,
+  toggleButtonRef, // the "+" button: it opens/closes the menu by itself
+}) {
   const menuRef = useRef(null);
 
   // Close when clicking outside the menu or pressing Escape
   useEffect(() => {
     const handleClick = event => {
-      if (!menuRef.current?.contains(event.target)) onClose();
+      const insideMenu = menuRef.current?.contains(event.target);
+      const onToggleButton = toggleButtonRef?.current?.contains(event.target);
+      if (!insideMenu && !onToggleButton) onClose();
     };
     const handleKey = event => {
       if (event.key === 'Escape') onClose();
@@ -22,7 +30,7 @@ export default function PlusMenu({ onAddFiles, thinking, onToggleThinking, onClo
       document.removeEventListener('mousedown', handleClick);
       document.removeEventListener('keydown', handleKey);
     };
-  }, [onClose]);
+  }, [onClose, toggleButtonRef]);
 
   return (
     <div className={styles.menu} ref={menuRef} role='menu'>

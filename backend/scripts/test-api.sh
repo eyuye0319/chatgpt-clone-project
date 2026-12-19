@@ -126,6 +126,40 @@ check "GET images" 200 \
 check_body "GET images returns an images list" '"images":\[' \
   "$BASE_URL/api/chat/images"
 
+check "GET projects" 200 \
+  "$BASE_URL/api/chat/projects"
+
+check_body "GET projects returns a projects list" '"projects":\[' \
+  "$BASE_URL/api/chat/projects"
+
+check "Create project with empty name" 400 \
+  -X POST "$BASE_URL/api/chat/projects" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"   "}'
+
+check "Rename unknown project" 404 \
+  -X PATCH "$BASE_URL/api/chat/projects/999999" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"New name"}'
+
+check "Delete project with invalid id" 400 \
+  -X DELETE "$BASE_URL/api/chat/projects/abc"
+
+check "Move chat to invalid projectId" 400 \
+  -X PATCH "$BASE_URL/api/chat/chats/999999" \
+  -H "Content-Type: application/json" \
+  -d '{"projectId":"abc"}'
+
+check "POST into unknown project" 404 \
+  -X POST "$BASE_URL/api/chat/conversations" \
+  -H "Content-Type: application/json" \
+  -d '{"question":"What is Git?","projectId":999999}'
+
+check "POST invalid deepResearch flag" 400 \
+  -X POST "$BASE_URL/api/chat/conversations" \
+  -H "Content-Type: application/json" \
+  -d '{"question":"What is Git?","deepResearch":"yes"}'
+
 check "GET unknown attachment" 404 \
   "$BASE_URL/api/chat/attachments/999999"
 

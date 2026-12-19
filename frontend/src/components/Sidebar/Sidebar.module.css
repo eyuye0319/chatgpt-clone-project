@@ -115,14 +115,6 @@
   color: var(--text-secondary);
 }
 
-/* Items for ChatGPT features this project does not have */
-.unavailable,
-.unavailable:hover {
-  opacity: 0.45;
-  cursor: not-allowed;
-  background-color: transparent;
-}
-
 .footer {
   margin-top: auto;
   display: flex;

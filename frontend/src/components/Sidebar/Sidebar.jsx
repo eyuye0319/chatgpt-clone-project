@@ -16,12 +16,6 @@ import NameDialog from '../NameDialog/NameDialog';
 import SearchChats from '../SearchChats/SearchChats';
 import styles from './Sidebar.module.css';
 
-// They depend on OpenAI's own services, so they cannot work with Gemini
-const UNAVAILABLE_ITEMS = [
-  { label: 'Apps', icon: <LayoutGrid size={18} /> },
-  { label: 'Codex', icon: <Code2 size={18} /> },
-];
-
 export default function Sidebar({
   chats,
   activeChatId,
@@ -30,9 +24,11 @@ export default function Sidebar({
   onRenameChat,
   onDeleteChat,
   onMoveChat,
-  activeView, // 'chat', 'images' or 'project'
+  activeView, // 'chat', 'images', 'project', 'apps' or 'codex'
   onOpenImages,
   onStartDeepResearch,
+  onOpenApps,
+  onOpenCodex,
   projects,
   activeProjectId,
   onOpenProject,
@@ -133,18 +129,30 @@ export default function Sidebar({
           <span>Deep research</span>
         </a>
 
-        {/* ChatGPT features this project does not have: shown, but clearly unavailable */}
-        {UNAVAILABLE_ITEMS.map(({ label, icon }) => (
-          <span
-            key={label}
-            className={`${styles.item} ${styles.unavailable}`}
-            title='Not available in this project'
-            aria-disabled='true'
-          >
-            {icon}
-            <span>{label}</span>
-          </span>
-        ))}
+        <a
+          href='#'
+          className={`${styles.item} ${activeView === 'apps' ? styles.active : ''}`}
+          title='Ready-made helpers for developer tasks'
+          onClick={e => {
+            e.preventDefault();
+            onOpenApps();
+          }}
+        >
+          <LayoutGrid size={18} />
+          <span>Apps</span>
+        </a>
+        <a
+          href='#'
+          className={`${styles.item} ${activeView === 'codex' ? styles.active : ''}`}
+          title='Paste code to explain, fix, improve or test it'
+          onClick={e => {
+            e.preventDefault();
+            onOpenCodex();
+          }}
+        >
+          <Code2 size={18} />
+          <span>Codex</span>
+        </a>
       </nav>
 
       <div className={styles.recents}>

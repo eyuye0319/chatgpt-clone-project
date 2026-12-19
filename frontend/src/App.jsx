@@ -60,14 +60,17 @@ function App() {
     };
   }, []);
 
+  // While an answer is loading, switching chats is blocked,
+  // otherwise the answer would appear in the wrong chat
   const handleSelectChat = chatId => {
-    if (chatId === activeChatId) return;
+    if (isLoading || chatId === activeChatId) return;
     setConversations([]);
     openChat(chatId);
   };
 
   // "New chat": empty screen; the backend creates the chat on the first question
   const handleNewChat = () => {
+    if (isLoading) return;
     latestChatRef.current = null;
     setActiveChatId(null);
     setConversations([]);
@@ -132,6 +135,7 @@ function App() {
         activeChatId={activeChatId}
         onSelectChat={handleSelectChat}
         onNewChat={handleNewChat}
+        isBusy={isLoading}
       />
 
       <main className='chat'>

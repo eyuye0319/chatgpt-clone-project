@@ -15,9 +15,10 @@ export default function Sidebar({
   activeChatId,
   onSelectChat,
   onNewChat,
+  isBusy,
 }) {
   return (
-    <aside className={styles.sidebar}>
+    <aside className={`${styles.sidebar} ${isBusy ? styles.busy : ''}`}>
       <div className={styles.header}>
         <div className={styles.logo}>
           <div className={styles.iconBtn}>

@@ -69,6 +69,18 @@
   flex-shrink: 0;
 }
 
+/* While an answer is loading, chats cannot be switched */
+.busy .recents,
+.busy .nav,
+.busy .header button {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.busy .item {
+  cursor: wait;
+}
+
 /* Long titles end with "..." instead of wrapping */
 .chatTitle {
   overflow: hidden;

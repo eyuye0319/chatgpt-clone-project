@@ -312,9 +312,9 @@ export default function ChatMessage({
     >
       <div className={`${styles.avatar} ${styles[role]}`}>
         {role === 'user' ? (
-          <User size={18} color='white' />
+          <User size={12} color='white' />
         ) : (
-          <Bot size={18} color='white' />
+          <Bot size={12} color='white' />
         )}
       </div>
       <div className={`${styles.body} ${isEditing ? styles.editing : ''}`}>

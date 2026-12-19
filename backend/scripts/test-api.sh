@@ -195,6 +195,16 @@ check_body "Stream sends the answer and a done event" '"type":"done"' \
   -H "Content-Type: application/json" \
   -d '{"question":"Say hello in one short sentence."}'
 
+check "Edit without chatId" 400 \
+  -X POST "$BASE_URL/api/chat/conversations/stream" \
+  -H "Content-Type: application/json" \
+  -d '{"question":"What is Git?","editMessageId":1}'
+
+check "Edit with invalid editMessageId" 400 \
+  -X POST "$BASE_URL/api/chat/conversations/stream" \
+  -H "Content-Type: application/json" \
+  -d '{"question":"What is Git?","editMessageId":"abc"}'
+
 check "GET unknown attachment" 404 \
   "$BASE_URL/api/chat/attachments/999999"
 

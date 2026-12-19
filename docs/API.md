@@ -48,6 +48,45 @@ A chat's `title` is its first question, shortened to 50 characters. `updated_at`
 
 ---
 
+## PATCH `/chat/chats/:id`
+
+Renames a chat (sidebar **"..." → Rename**). The chat keeps its place in Recents: `updated_at` does not change.
+
+### Request body
+
+```json
+{ "title": "Docker basics" }
+```
+
+`title` is required, must be text, and is at most 100 characters. Extra spaces and line breaks are collapsed into single spaces.
+
+### Response `200 OK`
+
+```json
+{
+  "success": true,
+  "data": { "chat": { "id": 5, "title": "Docker basics" } }
+}
+```
+
+Errors: `400` for an invalid id or title, `404` when the chat does not exist.
+
+---
+
+## DELETE `/chat/chats/:id`
+
+Deletes a chat with **all its messages and attached files** (sidebar **"..." → Delete**, after a "Delete chat?" confirmation). MySQL removes the messages and files through `ON DELETE CASCADE`.
+
+### Response `200 OK`
+
+```json
+{ "success": true, "message": "Chat deleted." }
+```
+
+Errors: `400` for an invalid id, `404` when the chat does not exist.
+
+---
+
 ## GET `/chat/conversations?chatId=2`
 
 Returns the messages of one chat, oldest first. The frontend calls this when the page loads (for the most recent chat) and when a chat is clicked in the sidebar.

@@ -644,6 +644,7 @@ function App() {
 
   const activeProject = projects.find(project => project.id === activeProjectId);
   const activeChat = chats.find(chat => chat.id === activeChatId); // for Share
+  const isEmptyChat = conversations.length === 0 && !isLoading;
   // The app chosen for the new chat that is about to start (shown as a pill)
   const pendingApp =
     activeChatId === null ? apps?.find(app => app.id === activeAppId) : undefined;
@@ -673,6 +674,7 @@ function App() {
           onRenameProject={handleRenameProject}
           onDeleteProject={handleDeleteProject}
           onCloseSidebar={() => setIsSidebarOpen(false)}
+          onOpenSettings={() => setIsSettingsOpen(true)}
           isBusy={isLoading}
         />
       )}
@@ -688,7 +690,8 @@ function App() {
           onShare={
             view === 'chat' && activeChat ? () => setShareTarget(activeChat) : undefined
           }
-          onOpenSettings={() => setIsSettingsOpen(true)}
+          // the avatar is in the sidebar's profile row; here only when it is closed
+          onOpenSettings={isSidebarOpen ? undefined : () => setIsSettingsOpen(true)}
         />
 
         {view === 'apps' ? (
@@ -722,28 +725,32 @@ function App() {
           </ProjectView>
         ) : (
           <>
-            <MessageList
-              conversations={conversations}
-              isLoading={isLoading}
-              messagesEndRef={messagesEndRef}
-              loadingText={loadingText}
-              emptyTitle={pendingApp?.name}
-              emptyText={pendingApp?.description}
-              onRegenerate={activeChatId ? handleRegenerate : undefined}
-              onEdit={activeChatId ? handleEditMessage : undefined}
-              onSwitchVersion={activeChatId ? handleSwitchVersion : undefined}
-            />
+            {/* A new, empty chat shows the greeting with the input right
+                under it, in the middle of the page (like ChatGPT) */}
+            <div className={`chatBody ${isEmptyChat ? 'chatBodyEmpty' : ''}`}>
+              <MessageList
+                conversations={conversations}
+                isLoading={isLoading}
+                messagesEndRef={messagesEndRef}
+                loadingText={loadingText}
+                emptyTitle={pendingApp?.name}
+                emptyText={pendingApp?.description}
+                onRegenerate={activeChatId ? handleRegenerate : undefined}
+                onEdit={activeChatId ? handleEditMessage : undefined}
+                onSwitchVersion={activeChatId ? handleSwitchVersion : undefined}
+              />
 
-            <ChatInput
-              handleSendMessage={handleSendMessage}
-              isLoading={isLoading}
-              onStop={handleStop}
-              deepResearch={deepResearch}
-              onDeepResearchChange={setDeepResearch}
-              appName={pendingApp?.name}
-              onClearApp={() => setActiveAppId(null)}
-              placeholder={pendingApp?.starter}
-            />
+              <ChatInput
+                handleSendMessage={handleSendMessage}
+                isLoading={isLoading}
+                onStop={handleStop}
+                deepResearch={deepResearch}
+                onDeepResearchChange={setDeepResearch}
+                appName={pendingApp?.name}
+                onClearApp={() => setActiveAppId(null)}
+                placeholder={pendingApp?.starter}
+              />
+            </div>
           </>
         )}
       </main>

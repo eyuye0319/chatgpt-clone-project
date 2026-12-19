@@ -7,7 +7,7 @@ export default function MessageList({
   isLoading,
   messagesEndRef,
   loadingText, // optional text next to the dots, e.g. while researching
-  emptyTitle = 'What are you working on?', // shown in an empty chat
+  emptyTitle = 'What’s on your mind today?', // shown in an empty chat
   emptyText, // optional second line, e.g. what the chosen app does
   onRegenerate, // new version of the last answer (only in a saved chat)
   onEdit, // (messageId, newText): edit one of your saved questions
@@ -19,7 +19,11 @@ export default function MessageList({
   const showDots = isLoading && !(last?.isStreaming && last.content);
 
   return (
-    <div className={styles.messages}>
+    <div
+      className={`${styles.messages} ${
+        conversations.length === 0 && !isLoading ? styles.messagesEmpty : ''
+      }`}
+    >
       {conversations.length === 0 ? (
         <div className={styles.empty}>
           <span>{emptyTitle}</span>

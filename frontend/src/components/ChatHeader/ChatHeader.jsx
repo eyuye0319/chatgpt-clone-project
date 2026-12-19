@@ -13,7 +13,7 @@ export default function ChatHeader({
   onOpenSidebar,
   onNewChat,
   onShare, // only passed while a saved chat is open
-  onOpenSettings,
+  onOpenSettings, // only passed while the sidebar (with the profile row) is closed
 }) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const pickerRef = useRef(null);
@@ -109,15 +109,17 @@ export default function ChatHeader({
             <span>Share</span>
           </button>
         )}
-        <button
-          type='button'
-          className={styles.avatar}
-          title='Settings'
-          aria-label='Settings'
-          onClick={onOpenSettings}
-        >
-          IT
-        </button>
+        {onOpenSettings && (
+          <button
+            type='button'
+            className={styles.avatar}
+            title='Settings'
+            aria-label='Settings'
+            onClick={onOpenSettings}
+          >
+            IT
+          </button>
+        )}
       </div>
     </header>
   );

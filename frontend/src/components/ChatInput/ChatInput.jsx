@@ -254,19 +254,6 @@ export default function ChatInput({
             </button>
           )}
 
-          {thinking && !deepResearch /* deep research always thinks */ && (
-            <button
-              type='button'
-              className={styles.modeChip}
-              title='Turn off Thinking'
-              onClick={() => setThinking(false)}
-            >
-              <Brain size={16} />
-              <span>Thinking</span>
-              <X size={14} />
-            </button>
-          )}
-
           <textarea
             ref={textareaRef}
             rows={1}
@@ -289,6 +276,22 @@ export default function ChatInput({
             }}
             disabled={isLoading}
           />
+
+          {/* "Think", like ChatGPT: a longer, more careful answer.
+              Hidden with Deep research, which always thinks. */}
+          {!deepResearch && (
+            <button
+              type='button'
+              className={`${styles.thinkBtn} ${thinking ? styles.thinkOn : ''}`}
+              title={thinking ? 'Turn off Think' : 'Think longer for a better answer'}
+              aria-pressed={thinking}
+              onClick={() => setThinking(on => !on)}
+              disabled={isLoading}
+            >
+              <Brain size={18} />
+              <span>Think</span>
+            </button>
+          )}
 
           <button
             type='button'

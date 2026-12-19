@@ -92,8 +92,11 @@ function App() {
       // A new chat now has an id; keep it open for the next question
       latestChatRef.current = chat.id;
       setActiveChatId(chat.id);
-      // Refresh Recents: shows the new chat / moves this chat to the top
-      setChats(await getChats());
+      // Refresh Recents: shows the new chat / moves this chat to the top.
+      // Not awaited: if this fails, the answer is still shown normally.
+      getChats()
+        .then(setChats)
+        .catch(error => console.error('Error refreshing chats:', error));
     } catch (error) {
       console.error('Error posting conversation:', error);
 

@@ -77,6 +77,19 @@ check "POST into unknown chat" 404 \
   -H "Content-Type: application/json" \
   -d '{"question":"What is HTTP?","chatId":999999}'
 
+check "POST unsupported file type" 400 \
+  -X POST "$BASE_URL/api/chat/conversations" \
+  -H "Content-Type: application/json" \
+  -d '{"question":"hi","attachments":[{"name":"a.exe","mimeType":"application/x-msdownload","data":"aGk="}]}'
+
+check "POST invalid thinking flag" 400 \
+  -X POST "$BASE_URL/api/chat/conversations" \
+  -H "Content-Type: application/json" \
+  -d '{"question":"hi","thinking":"yes"}'
+
+check "GET unknown attachment" 404 \
+  "$BASE_URL/api/chat/attachments/999999"
+
 check "Unknown route" 404 \
   "$BASE_URL/api/hello"
 

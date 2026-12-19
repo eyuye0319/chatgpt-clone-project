@@ -118,3 +118,36 @@ Backend on `http://localhost:3777`, React app on `http://localhost:5173`.
 | - | ------------------------------------------------------ | ------ |
 | 1 | ESLint and production build                            | ✅ No errors |
 | 2 | Recents list, New chat, switching chats in the browser | ⏳ To test by hand |
+
+### "+" menu: files and Thinking (2026-12-19, branch `feature/multiple-chats`)
+
+**Gemini free tier (checked with the real API key)**
+
+| Feature           | Result |
+| ----------------- | ------ |
+| Image input       | ✅ Works |
+| PDF input         | ✅ Works |
+| Thinking          | ✅ Works |
+| Image generation  | ❌ `limit: 0` on the free tier, shown disabled |
+| Web search        | ❌ 429 on the free tier, shown disabled |
+
+**Backend**
+
+| # | Test                                                             | Result |
+| - | ---------------------------------------------------------------- | ------ |
+| 1 | Migration `002_add_attachments.sql`                               | ✅ Table added, all messages kept |
+| 2 | POST with a PDF containing `"SELECT ... '" + userInput + "'"`, Thinking on | ✅ 201, answer explains the SQL injection |
+| 3 | Image of a single pixel, "what color is it?" (off-topic)          | ✅ Polite rejection |
+| 4 | "Is 221 prime?" with Thinking                                     | ✅ "No, 13 × 17" |
+| 5 | GET messages returns `attachments` for every message              | ✅ Pass |
+| 6 | `GET /attachments/2`                                              | ✅ `application/pdf`, file bytes, `nosniff` |
+| 7 | 9 invalid-file cases (not a list, 4 files, no name, `.exe`, bad base64, empty, over 5 MB) | ✅ Clear 400 messages |
+| 8 | 26 MB request                                                     | ✅ 413 "The request is too large." |
+| 9 | `npm run test:api`                                                | ✅ 16/16 |
+
+**Frontend**
+
+| # | Check                                                            | Result |
+| - | ---------------------------------------------------------------- | ------ |
+| 1 | ESLint and production build                                      | ✅ No errors |
+| 2 | "+" menu, file previews, Thinking pill, files in sent messages   | ⏳ To test by hand in the browser |

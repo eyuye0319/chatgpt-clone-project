@@ -9,6 +9,8 @@ import {
   VolumeX,
   RefreshCw,
   Pencil,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm'; // tables, ~~strikethrough~~, task lists
@@ -207,9 +209,47 @@ function EditBox({ content, onSend, onCancel }) {
   );
 }
 
+// "< 2/3 >": the message has several versions (from Regenerate or Edit).
+// The arrows show the previous / next version; disabled while an answer is written.
+function VersionSwitch({ versions, onSwitchVersion }) {
+  const { current, total, previousId, nextId } = versions;
+  return (
+    <div className={styles.versions}>
+      <button
+        type='button'
+        className={styles.versionBtn}
+        title='Previous version'
+        disabled={!onSwitchVersion || !previousId}
+        onClick={() => onSwitchVersion(previousId)}
+      >
+        <ChevronLeft size={16} />
+      </button>
+      <span>
+        {current}/{total}
+      </span>
+      <button
+        type='button'
+        className={styles.versionBtn}
+        title='Next version'
+        disabled={!onSwitchVersion || !nextId}
+        onClick={() => onSwitchVersion(nextId)}
+      >
+        <ChevronRight size={16} />
+      </button>
+    </div>
+  );
+}
+
 // Buttons under a message: Copy, and Edit on your own messages;
-// Read aloud and Regenerate on answers
-function MessageActions({ role, content, onRegenerate, onEdit }) {
+// Read aloud and Regenerate on answers; "< 2/3 >" when there are versions
+function MessageActions({
+  role,
+  content,
+  onRegenerate,
+  onEdit,
+  versions,
+  onSwitchVersion,
+}) {
   const [copied, copy] = useCopy();
   const [isSpeaking, setIsSpeaking] = useState(false);
   const speakingRef = useRef(false);
@@ -242,6 +282,10 @@ function MessageActions({ role, content, onRegenerate, onEdit }) {
 
   return (
     <div className={`${styles.actions} ${styles[`${role}Actions`]}`}>
+      {versions && (
+        <VersionSwitch versions={versions} onSwitchVersion={onSwitchVersion} />
+      )}
+
       <button
         type='button'
         className={styles.actionBtn}
@@ -293,6 +337,8 @@ export default function ChatMessage({
   showActions = true,
   isStreaming = false, // the answer is still being written: show a cursor
   onEdit,
+  versions, // { current, total, previousId, nextId } when there are versions
+  onSwitchVersion,
 }) {
   const [isEditing, setIsEditing] = useState(false);
 
@@ -339,6 +385,8 @@ export default function ChatMessage({
             content={content}
             onRegenerate={onRegenerate}
             onEdit={onEdit ? () => setIsEditing(true) : undefined}
+            versions={versions}
+            onSwitchVersion={onSwitchVersion}
           />
         )}
       </div>

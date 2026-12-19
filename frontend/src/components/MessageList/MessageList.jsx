@@ -11,6 +11,7 @@ export default function MessageList({
   emptyText, // optional second line, e.g. what the chosen app does
   onRegenerate, // new version of the last answer (only in a saved chat)
   onEdit, // (messageId, newText): edit one of your saved questions
+  onSwitchVersion, // (messageId): "< 2/3 >" show another version
 }) {
   const lastIndex = conversations.length - 1;
   const last = conversations[lastIndex];
@@ -36,6 +37,8 @@ export default function MessageList({
               // error notes are not saved, so they get no buttons
               showActions={!msg.isError && !msg.isStreaming}
               isStreaming={msg.isStreaming}
+              versions={msg.versions}
+              onSwitchVersion={!isLoading ? onSwitchVersion : undefined}
               // saved questions only (not the one still being sent)
               onEdit={
                 onEdit && msg.role === 'user' && !msg.isTemp && !isLoading

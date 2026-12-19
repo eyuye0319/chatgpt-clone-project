@@ -170,13 +170,23 @@ export const streamQuestion = async (
   return result;
 };
 
-// POST /api/chat/chats/5/regenerate → a new version of the chat's last answer
+// POST /api/chat/chats/5/regenerate → a new version of the chat's last answer.
+// Returns the chat's messages, now showing the new answer ("< 2/2 >").
 export const regenerateAnswer = async (chatId, model = 'flash') => {
   const response = await axios.post(
     `${API_BASE_URL}/chat/chats/${chatId}/regenerate`,
     { model },
   );
-  return response.data.data.assistantConversation;
+  return response.data.data.conversations;
+};
+
+// POST /api/chat/chats/5/versions { messageId } → "< 2/3 >": show another
+// version of a message. Returns the chat's messages in that version.
+export const switchVersion = async (chatId, messageId) => {
+  const response = await axios.post(`${API_BASE_URL}/chat/chats/${chatId}/versions`, {
+    messageId,
+  });
+  return response.data.data.conversations;
 };
 
 // GET /api/chat/models → [{ id, name, description, model }] for the header picker

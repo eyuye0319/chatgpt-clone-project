@@ -84,9 +84,11 @@ The app sends questions to `POST /api/chat/conversations/stream`. The backend ca
 - **Stop:** the browser aborts the request. The server notices the closed connection (`res.on("close")`), aborts the Gemini request with an `AbortController`, and saves the text written so far. A moment later the browser reloads the chat, so the screen shows exactly what was saved.
 - **Errors:** the fallback model is only tried if no text was sent yet (otherwise the user would see two answers mixed). On failure the saved question is removed again, so a failed question does not stay in the chat.
 
-## Editing a question
+## Versions: Regenerate and Edit
 
-When a question is edited (`editMessageId`), Gemini gets only the messages **before** that question as history, so the new answer does not depend on the replaced part of the chat. The edited question's files are sent again. The old messages are deleted only after the new answer is saved (or stopped), so a failed AI call leaves the chat unchanged.
+Every message stores `parent_id`, the message it follows. Regenerate adds a new answer with the same parent as the old answer, and Edit adds a new question with the same parent as the old question. So a chat is a small tree, and `chats.current_message_id` remembers which path through it is shown (`backend/utils/messageTree.js`).
+
+The history sent to Gemini is always the **shown path** up to the new message: after an edit, Gemini only sees the messages before the edited question, and a follow-up question in an older version uses that version's messages. The edited question's files are sent again. If the AI fails, the new question is removed and the chat shows the version it showed before.
 
 ## Model selection and fallback
 

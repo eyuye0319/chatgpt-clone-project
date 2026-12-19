@@ -43,7 +43,7 @@ const search = async (text, limit = 50) => {
 // One chat by id, or undefined if it does not exist
 const findById = async (id) => {
   const [rows] = await db.query(
-    "SELECT id, title, project_id, app_id FROM chats WHERE id = ?",
+    "SELECT id, title, project_id, app_id, current_message_id FROM chats WHERE id = ?",
     [id]
   );
   return rows[0];
@@ -89,6 +89,15 @@ const remove = async (id) => {
 };
 
 // Mark a chat as just used, so it moves to the top of the list
+// Remember which version of the chat is shown: the id of its last message.
+// updated_at is kept, so switching versions does not reorder Recents.
+const setCurrentMessage = async (id, messageId) => {
+  await db.query(
+    "UPDATE chats SET current_message_id = ?, updated_at = updated_at WHERE id = ?",
+    [messageId, id]
+  );
+};
+
 const touch = async (id) => {
   await db.query("UPDATE chats SET updated_at = CURRENT_TIMESTAMP WHERE id = ?", [
     id,
@@ -96,6 +105,7 @@ const touch = async (id) => {
 };
 
 module.exports = {
+  setCurrentMessage,
   findAll,
   search,
   findById,

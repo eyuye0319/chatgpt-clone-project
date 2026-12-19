@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { getConversations, sendQuestion } from './api/chatApi';
+import { getChats, getConversations, sendQuestion } from './api/chatApi';
 import Sidebar from './components/Sidebar/Sidebar';
 import ChatHeader from './components/ChatHeader/ChatHeader';
 import MessageList from './components/MessageList/MessageList';
@@ -7,20 +7,64 @@ import ChatInput from './components/ChatInput/ChatInput';
 import './App.css';
 
 function App() {
+  const [chats, setChats] = useState([]); // list shown in the sidebar
+  const [activeChatId, setActiveChatId] = useState(null); // null = new chat
   const [conversations, setConversations] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const messagesEndRef = useRef(null);
+  // The chat the user opened last. A slow request for an older chat
+  // must not overwrite the messages of the chat opened after it.
+  const latestChatRef = useRef(null);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
 
-  // Load saved messages once, when the page opens
+  // Load the messages of one chat into the message list
+  const openChat = async chatId => {
+    latestChatRef.current = chatId;
+    setActiveChatId(chatId);
+    try {
+      const messages = await getConversations(chatId);
+      if (latestChatRef.current === chatId) {
+        setConversations(messages);
+      }
+    } catch (error) {
+      console.error('Error fetching conversations:', error);
+    }
+  };
+
+  // When the page opens: load the chat list and open the most recent chat
   useEffect(() => {
-    getConversations()
-      .then(setConversations)
-      .catch(error => console.error('Error fetching conversations:', error));
+    let cancelled = false; // React StrictMode runs effects twice in development
+
+    getChats()
+      .then(chatList => {
+        if (cancelled) return;
+        setChats(chatList);
+        if (chatList.length > 0) {
+          const firstId = chatList[0].id;
+          latestChatRef.current = firstId;
+          setActiveChatId(firstId);
+          return getConversations(firstId).then(messages => {
+            if (!cancelled && latestChatRef.current === firstId) {
+              setConversations(messages);
+            }
+          });
+        }
+      })
+      .catch(error => console.error('Error loading chats:', error));
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
+
+  const handleSelectChat = chatId => {
+    if (chatId === activeChatId) return;
+    setConversations([]);
+    openChat(chatId);
+  };
 
   useEffect(() => {
     scrollToBottom();
@@ -67,7 +111,11 @@ function App() {
 
   return (
     <div className='app'>
-      <Sidebar />
+      <Sidebar
+        chats={chats}
+        activeChatId={activeChatId}
+        onSelectChat={handleSelectChat}
+      />
 
       <main className='chat'>
         <ChatHeader />

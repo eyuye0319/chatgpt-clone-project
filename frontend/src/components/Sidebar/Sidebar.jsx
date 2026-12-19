@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import styles from './Sidebar.module.css';
 
-export default function Sidebar() {
+export default function Sidebar({ chats, activeChatId, onSelectChat }) {
   return (
     <aside className={styles.sidebar}>
       <div className={styles.header}>
@@ -25,7 +25,10 @@ export default function Sidebar() {
       </div>
 
       <nav className={styles.nav}>
-        <a href='#' className={`${styles.item} ${styles.active}`}>
+        <a
+          href='#'
+          className={`${styles.item} ${activeChatId === null ? styles.active : ''}`}
+        >
           <SquarePen size={18} />
           <span>New chat</span>
         </a>
@@ -54,6 +57,28 @@ export default function Sidebar() {
           <span>Projects</span>
         </a>
       </nav>
+
+      {chats.length > 0 && (
+        <div className={styles.recents}>
+          <p className={styles.recentsTitle}>Recents</p>
+          {chats.map(chat => (
+            <a
+              key={chat.id}
+              href='#'
+              title={chat.title}
+              className={`${styles.item} ${styles.chatItem} ${
+                chat.id === activeChatId ? styles.active : ''
+              }`}
+              onClick={e => {
+                e.preventDefault(); // stop the browser from jumping to "#"
+                onSelectChat(chat.id);
+              }}
+            >
+              <span className={styles.chatTitle}>{chat.title}</span>
+            </a>
+          ))}
+        </div>
+      )}
     </aside>
   );
 }

@@ -81,13 +81,19 @@ function App() {
     setIsLoading(true);
 
     try {
-      const { userConversation, assistantConversation } =
-        await sendQuestion(question);
+      // activeChatId null → the backend creates a new chat for this question
+      const { chat, userConversation, assistantConversation } =
+        await sendQuestion(question, activeChatId);
       // Replace temp message with real ones
       setConversations(prev => {
         const filtered = prev.filter(msg => msg.id !== tempUserMessage.id);
         return [...filtered, userConversation, assistantConversation];
       });
+      // A new chat now has an id; keep it open for the next question
+      latestChatRef.current = chat.id;
+      setActiveChatId(chat.id);
+      // Refresh Recents: shows the new chat / moves this chat to the top
+      setChats(await getChats());
     } catch (error) {
       console.error('Error posting conversation:', error);
 

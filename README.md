@@ -6,6 +6,14 @@ The React frontend was provided by Evangadi Education. This project adds the bac
 
 ![Architecture](Architecture.png)
 
+## Features
+
+- Ask programming, software engineering, computer science and IT questions; answers are rendered as Markdown with syntax-highlighted code.
+- Off-topic questions get a polite rejection.
+- Follow-up questions understand earlier messages in the same chat.
+- **Multiple chats:** "New chat" starts a fresh conversation, and the sidebar's **Recents** list reopens earlier chats. Each chat is titled after its first question.
+- All chats and messages are saved in MySQL.
+
 ## Tech stack
 
 | Layer    | Technology                     |
@@ -25,24 +33,28 @@ chatgpt-clone/
 │   ├── config/db.js                   # MySQL connection pool
 │   ├── routes/chatRoutes.js           # /api/chat routes
 │   ├── controllers/chatController.js  # Request handling and validation
-│   ├── models/conversationModel.js    # All SQL queries
+│   ├── models/chatModel.js            # SQL for the chats table
+│   ├── models/conversationModel.js    # SQL for the messages table
 │   ├── services/geminiService.js      # Gemini API calls + system instruction
 │   ├── middleware/errorHandler.js     # 404 and error responses
-│   ├── db/schema.sql                  # Database and table definition
-│   ├── db/clear-conversations.sql     # Empties the chat history
+│   ├── db/schema.sql                  # Database and table definitions
+│   ├── db/migrations/                 # Upgrades for existing databases
+│   ├── db/clear-conversations.sql     # Deletes all chats and messages
 │   ├── postman/                       # Postman collection with tests
 │   ├── scripts/test-api.sh            # Automated smoke tests
 │   └── .env.example                   # Template for environment variables
 ├── docs/                              # API, AI integration and testing docs
 └── frontend/                          # React app (provided by Evangadi)
+    └── src/api/chatApi.js             # All HTTP calls to the backend
 ```
 
 ## API endpoints
 
 | Method | Endpoint                   | Description                                |
 | ------ | -------------------------- | ------------------------------------------ |
-| GET    | `/api/chat/conversations`  | Get all saved messages                     |
-| POST   | `/api/chat/conversations`  | Send `{ "question": "..." }`, get AI reply |
+| GET    | `/api/chat/chats`          | List chats, most recent first              |
+| GET    | `/api/chat/conversations?chatId=2` | Get the messages of one chat       |
+| POST   | `/api/chat/conversations`  | Send `{ "question": "...", "chatId": 2 }`, get AI reply (no `chatId` = new chat) |
 
 Full request/response examples and error codes: [docs/API.md](docs/API.md)
 
@@ -53,6 +65,14 @@ Full request/response examples and error codes: [docs/API.md](docs/API.md)
 ```bash
 mysql -u root -p < backend/db/schema.sql
 ```
+
+**Upgrading a database created before multiple chats existed?** Run the migration once. Existing messages are kept and moved into a chat called "Earlier conversation":
+
+```bash
+mysql -u root -p < backend/db/migrations/001_add_chats.sql
+```
+
+In Git Bash, put `winpty` in front of `mysql` if the password prompt does not appear.
 
 ### 2. Backend
 

@@ -12,6 +12,10 @@ The React frontend was provided by Evangadi Education. This project adds the bac
 - Off-topic questions get a polite rejection.
 - Follow-up questions understand earlier messages in the same chat.
 - **Multiple chats:** "New chat" starts a fresh conversation, and the sidebar's **Recents** list reopens earlier chats. Each chat is titled after its first question.
+- **"+" menu like ChatGPT:**
+  - **Add photos & files:** attach up to 3 images (PNG, JPEG, WebP) or PDFs, for example a screenshot of an error, and ask about them.
+  - **Thinking:** the model thinks longer before answering, for harder questions.
+  - *Create image* and *Web search* are shown disabled: they are not included in the Gemini free tier.
 - All chats and messages are saved in MySQL.
 
 ## Tech stack
@@ -34,6 +38,8 @@ chatgpt-clone/
 │   ├── routes/chatRoutes.js           # /api/chat routes
 │   ├── controllers/chatController.js  # Request handling and validation
 │   ├── models/chatModel.js            # SQL for the chats table
+│   ├── models/attachmentModel.js      # SQL for attached files
+│   ├── utils/attachments.js           # Checks attached files
 │   ├── models/conversationModel.js    # SQL for the messages table
 │   ├── services/geminiService.js      # Gemini API calls + system instruction
 │   ├── middleware/errorHandler.js     # 404 and error responses
@@ -66,10 +72,11 @@ Full request/response examples and error codes: [docs/API.md](docs/API.md)
 mysql -u root -p < backend/db/schema.sql
 ```
 
-**Upgrading a database created before multiple chats existed?** Run the migration once. Existing messages are kept and moved into a chat called "Earlier conversation":
+**Upgrading an older database?** Run each migration once, in order. Nothing is deleted: `001` moves existing messages into a chat called "Earlier conversation", and `002` adds the table for attached files.
 
 ```bash
 mysql -u root -p < backend/db/migrations/001_add_chats.sql
+mysql -u root -p < backend/db/migrations/002_add_attachments.sql
 ```
 
 In Git Bash, put `winpty` in front of `mysql` if the password prompt does not appear.

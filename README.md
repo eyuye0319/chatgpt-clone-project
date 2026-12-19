@@ -20,6 +20,7 @@ The React frontend was provided by Evangadi Education. This project adds the bac
 - **Codex:** paste code, choose the language, then **Explain**, **Find bugs**, **Improve** or **Write tests**. The answer opens in a new chat; the code is never run.
 - Tables in answers are shown as real tables.
 - **Model picker** in the header: Gemini Flash (best answers) or Gemini Flash-Lite (fastest). The choice is remembered.
+- **Answers appear word by word** (streaming), like ChatGPT. The **■ Stop** button ends an answer early; the part already written is kept.
 - **Under each answer:** Copy, Read aloud (the browser speaks the answer) and, on the last answer, **Regenerate**. Code blocks have their own **Copy** button.
 - **Multi-line input:** Enter sends, Shift+Enter starts a new line, and the box grows with the text.
 - **Voice typing:** the microphone button writes what you say into the box (Chrome and Edge).
@@ -91,6 +92,7 @@ chatgpt-clone/
 | DELETE | `/api/chat/projects/:id`   | Delete a project (its chats are kept)      |
 | GET    | `/api/chat/conversations?chatId=2` | Get the messages of one chat       |
 | POST   | `/api/chat/conversations`  | Send `{ "question": "...", "chatId": 2 }`, get AI reply (no `chatId` = new chat) |
+| POST   | `/api/chat/conversations/stream` | Same body; the answer arrives piece by piece (used by the app) |
 
 Full request/response examples and error codes: [docs/API.md](docs/API.md)
 

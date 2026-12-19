@@ -75,6 +75,15 @@ ChatGPT's Deep research searches the web, but Google Search grounding is not in 
 
 **Not available on the free tier.** Testing the API key showed that image generation (`limit: 0`) and Google Search grounding (429) are not included in the free tier, so these menu items are shown disabled instead of pretending to work.
 
+## Streaming (answers word by word)
+
+The app sends questions to `POST /api/chat/conversations/stream`. The backend calls Gemini's `streamGenerateContent?alt=sse` endpoint (axios with `responseType: "stream"`) and forwards each piece of text to the browser as soon as it arrives, as one JSON line (`{"type":"text","text":"..."}`). The browser reads the lines with `fetch` and `response.body.getReader()` and adds each piece to the answer on screen.
+
+- The question is saved **before** Gemini is asked, so the chat appears in Recents right away (`start` event).
+- When the answer is finished it is saved and the `done` event carries the saved message.
+- **Stop:** the browser aborts the request. The server notices the closed connection (`res.on("close")`), aborts the Gemini request with an `AbortController`, and saves the text written so far. A moment later the browser reloads the chat, so the screen shows exactly what was saved.
+- **Errors:** the fallback model is only tried if no text was sent yet (otherwise the user would see two answers mixed). On failure the saved question is removed again, so a failed question does not stay in the chat.
+
 ## Model selection and fallback
 
 The header's model picker sends `model: "flash"` or `"lite"` with each question (and with Regenerate). The chosen model is asked first and the other one is the fallback, so a busy model never leaves the user without an answer.

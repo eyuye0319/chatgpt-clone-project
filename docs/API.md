@@ -191,6 +191,30 @@ Off-topic questions also return `201`; the assistant's `content` is the polite r
 
 ---
 
+## POST `/chat/conversations/stream`
+
+Same request body as `POST /chat/conversations`, but the answer is sent **piece by piece** while Gemini writes it. The app uses this route so answers appear word by word.
+
+If the request is invalid (missing question, unknown chat, …) the response is the normal JSON error (`400`/`404`). Otherwise the response is `200` with `Content-Type: application/x-ndjson`: one JSON object per line.
+
+```text
+{"type":"start","chat":{"id":2,"title":"..."},"userConversation":{"id":19,"role":"user","content":"..."}}
+{"type":"text","text":"A **closure** is"}
+{"type":"text","text":" a function that..."}
+{"type":"done","assistantConversation":{"id":20,"role":"assistant","content":"A **closure** is a function that..."}}
+```
+
+| Event   | When |
+| ------- | ---- |
+| `start` | The question is saved. `chat` is the existing chat or the new one. |
+| `text`  | The next piece of the answer. Add it to the end of the answer. |
+| `done`  | The answer is finished and saved. |
+| `error` | Gemini failed. `message` is a safe text for the user. The question is removed again; `chatRemoved: true` means the new chat was removed too. |
+
+**Stop:** when the client closes the connection (the Stop button aborts the `fetch`), the server stops Gemini and saves the part already written. If nothing was written yet, it saves *"Stopped before an answer was written."*
+
+---
+
 ## GET `/chat/attachments/:id`
 
 Returns a saved file itself (not JSON), with its original `Content-Type`. The frontend uses this URL in `<img src>` for images and as a link for PDFs.

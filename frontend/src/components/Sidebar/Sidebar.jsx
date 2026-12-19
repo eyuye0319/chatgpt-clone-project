@@ -5,20 +5,21 @@ import {
   LayoutGrid,
   Microscope,
   Code2,
-  FolderKanban,
+  FolderClosed,
+  FolderPlus,
   PanelLeftClose,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import ChatItem from '../ChatItem/ChatItem';
 import ConfirmDialog from '../ConfirmDialog/ConfirmDialog';
+import NameDialog from '../NameDialog/NameDialog';
 import SearchChats from '../SearchChats/SearchChats';
 import styles from './Sidebar.module.css';
 
+// They depend on OpenAI's own services, so they cannot work with Gemini
 const UNAVAILABLE_ITEMS = [
   { label: 'Apps', icon: <LayoutGrid size={18} /> },
-  { label: 'Deep research', icon: <Microscope size={18} /> },
   { label: 'Codex', icon: <Code2 size={18} /> },
-  { label: 'Projects', icon: <FolderKanban size={18} /> },
 ];
 
 export default function Sidebar({
@@ -28,13 +29,26 @@ export default function Sidebar({
   onNewChat,
   onRenameChat,
   onDeleteChat,
-  activeView, // 'chat' or 'images'
+  onMoveChat,
+  activeView, // 'chat', 'images' or 'project'
   onOpenImages,
+  onStartDeepResearch,
+  projects,
+  activeProjectId,
+  onOpenProject,
+  onCreateProject,
+  onRenameProject,
+  onDeleteProject,
   isBusy,
 }) {
   const isChatView = activeView === 'chat';
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [chatToDelete, setChatToDelete] = useState(null); // asks "Delete chat?"
+  const [projectToDelete, setProjectToDelete] = useState(null); // asks "Delete project?"
+  const [isNewProjectOpen, setIsNewProjectOpen] = useState(false);
+
+  // Chats inside a project are listed on the project's page, not in Recents
+  const recentChats = chats.filter(chat => !chat.project_id);
 
   // Chats cannot be switched while an answer is loading, so search waits too
   const openSearch = () => {
@@ -106,6 +120,18 @@ export default function Sidebar({
           <ImageIcon size={18} />
           <span>Images</span>
         </a>
+        <a
+          href='#'
+          className={styles.item}
+          title='New chat that answers with a long, structured report'
+          onClick={e => {
+            e.preventDefault();
+            onStartDeepResearch();
+          }}
+        >
+          <Microscope size={18} />
+          <span>Deep research</span>
+        </a>
 
         {/* ChatGPT features this project does not have: shown, but clearly unavailable */}
         {UNAVAILABLE_ITEMS.map(({ label, icon }) => (
@@ -121,10 +147,38 @@ export default function Sidebar({
         ))}
       </nav>
 
-      {chats.length > 0 && (
+      <div className={styles.recents}>
+        <p className={styles.recentsTitle}>Projects</p>
+        <a
+          href='#'
+          className={`${styles.item} ${styles.sectionItem}`}
+          onClick={e => {
+            e.preventDefault();
+            if (!isBusy) setIsNewProjectOpen(true);
+          }}
+        >
+          <FolderPlus size={18} />
+          <span>New project</span>
+        </a>
+        {projects.map(project => (
+          <ChatItem
+            key={project.id}
+            // ChatItem shows "title", so the project name is passed as title
+            chat={{ id: project.id, title: project.name }}
+            icon={<FolderClosed size={18} className={styles.folderIcon} />}
+            isActive={activeView === 'project' && project.id === activeProjectId}
+            isBusy={isBusy}
+            onSelect={onOpenProject}
+            onRename={onRenameProject}
+            onDelete={() => setProjectToDelete(project)}
+          />
+        ))}
+      </div>
+
+      {recentChats.length > 0 && (
         <div className={styles.recents}>
           <p className={styles.recentsTitle}>Recents</p>
-          {chats.map(chat => (
+          {recentChats.map(chat => (
             <ChatItem
               key={chat.id}
               chat={chat}
@@ -133,6 +187,8 @@ export default function Sidebar({
               onSelect={onSelectChat}
               onRename={onRenameChat}
               onDelete={setChatToDelete}
+              projects={projects}
+              onMove={onMoveChat}
             />
           ))}
         </div>
@@ -156,6 +212,32 @@ export default function Sidebar({
           onConfirm={() => {
             onDeleteChat(chatToDelete.id);
             setChatToDelete(null);
+          }}
+        />
+      )}
+
+      {projectToDelete && (
+        <ConfirmDialog
+          title='Delete project?'
+          message={`This will delete the project "${projectToDelete.name}". Its chats are kept and move back to Recents.`}
+          confirmLabel='Delete'
+          onCancel={() => setProjectToDelete(null)}
+          onConfirm={() => {
+            onDeleteProject(projectToDelete.id);
+            setProjectToDelete(null);
+          }}
+        />
+      )}
+
+      {isNewProjectOpen && (
+        <NameDialog
+          title='New project'
+          placeholder='e.g. Final year project'
+          confirmLabel='Create project'
+          onCancel={() => setIsNewProjectOpen(false)}
+          onSubmit={name => {
+            onCreateProject(name);
+            setIsNewProjectOpen(false);
           }}
         />
       )}

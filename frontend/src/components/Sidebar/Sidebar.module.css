@@ -103,6 +103,18 @@
   background-color: var(--bg-hover);
 }
 
+/* "New project" lines up with the project rows below it */
+.sectionItem {
+  padding: 8px 12px;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.folderIcon {
+  flex-shrink: 0;
+  color: var(--text-secondary);
+}
+
 /* Items for ChatGPT features this project does not have */
 .unavailable,
 .unavailable:hover {

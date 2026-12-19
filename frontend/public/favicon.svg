@@ -1,15 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <!-- Original icon for this project: an outlined chat bubble with code brackets.
-       Line art on a transparent background, like the icons of real chat apps:
-       white lines on a dark tab bar, black lines on a light one. -->
+  <!-- Original icon for this project: a rounded hexagon with three "typing" dots.
+       Line art on a transparent background: white on dark tab bars,
+       black on light ones. -->
   <style>
-    .mark { stroke: #ffffff; }
+    .mark { stroke: #ffffff; fill: #ffffff; }
     @media (prefers-color-scheme: light) {
-      .mark { stroke: #0d0d0d; }
+      .mark { stroke: #0d0d0d; fill: #0d0d0d; }
     }
   </style>
-  <g class="mark" fill="none" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M9 5h14a5 5 0 0 1 5 5v9a5 5 0 0 1-5 5h-8l-6 5v-5.2A5 5 0 0 1 4 19v-9a5 5 0 0 1 5-5z" stroke-width="2.4"/>
-    <path d="M13 11l-3.5 3.5L13 18M19 11l3.5 3.5L19 18" stroke-width="2.4"/>
+  <g class="mark">
+    <polygon points="16,3.5 26.83,9.75 26.83,22.25 16,28.5 5.17,22.25 5.17,9.75"
+             fill="none" stroke-width="2.6" stroke-linejoin="round"/>
+    <circle cx="10.6" cy="16" r="1.9" stroke="none"/>
+    <circle cx="16" cy="16" r="1.9" stroke="none"/>
+    <circle cx="21.4" cy="16" r="1.9" stroke="none"/>
   </g>
 </svg>

@@ -66,6 +66,18 @@ check "GET chats" 200 \
 check_body "GET chats returns a chats list" '"chats":\[' \
   "$BASE_URL/api/chat/chats"
 
+check "GET chats with search" 200 \
+  "$BASE_URL/api/chat/chats?search=closure"
+
+check_body "Search with no match returns an empty list" '"chats":\[\]' \
+  "$BASE_URL/api/chat/chats?search=no-such-chat-xyz"
+
+check "Search given twice" 400 \
+  "$BASE_URL/api/chat/chats?search=a&search=b"
+
+check "Search too long" 400 \
+  "$BASE_URL/api/chat/chats?search=$(printf 'a%.0s' $(seq 1 101))"
+
 check "GET conversations of unknown chat" 404 \
   "$BASE_URL/api/chat/conversations?chatId=999999"
 

@@ -12,6 +12,9 @@ export default function MessageList({
   onRegenerate, // new version of the last answer (only in a saved chat)
 }) {
   const lastIndex = conversations.length - 1;
+  const last = conversations[lastIndex];
+  // The typing dots show until the first words of the answer arrive
+  const showDots = isLoading && !(last?.isStreaming && last.content);
 
   return (
     <div className={styles.messages}>
@@ -21,27 +24,31 @@ export default function MessageList({
           {emptyText && <span className={styles.emptyText}>{emptyText}</span>}
         </div>
       ) : (
-        conversations.map((msg, index) => (
-          <ChatMessage
-            key={msg.id}
-            role={msg.role}
-            content={msg.content}
-            attachments={msg.attachments}
-            // error notes are not saved, so they get no buttons
-            showActions={!msg.isError}
-            onRegenerate={
-              index === lastIndex &&
-              msg.role === 'assistant' &&
-              !msg.isError &&
-              !isLoading
-                ? onRegenerate
-                : undefined
-            }
-          />
-        ))
+        conversations.map((msg, index) =>
+          // an answer with no words yet is shown as the typing dots below
+          msg.isStreaming && !msg.content ? null : (
+            <ChatMessage
+              key={msg.id}
+              role={msg.role}
+              content={msg.content}
+              attachments={msg.attachments}
+              // error notes are not saved, so they get no buttons
+              showActions={!msg.isError && !msg.isStreaming}
+              isStreaming={msg.isStreaming}
+              onRegenerate={
+                index === lastIndex &&
+                msg.role === 'assistant' &&
+                !msg.isError &&
+                !isLoading
+                  ? onRegenerate
+                  : undefined
+              }
+            />
+          ),
+        )
       )}
 
-      {isLoading && (
+      {showDots && (
         <div className={styles.loadingContainer}>
           <div className={styles.loadingAvatar}>
             <Bot size={18} color='white' />

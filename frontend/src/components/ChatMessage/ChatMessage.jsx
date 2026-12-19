@@ -224,9 +224,12 @@ export default function ChatMessage({
   attachments = [],
   onRegenerate,
   showActions = true,
+  isStreaming = false, // the answer is still being written: show a cursor
 }) {
   return (
-    <div className={`${styles.message} ${styles[role]}`}>
+    <div
+      className={`${styles.message} ${styles[role]} ${isStreaming ? styles.streaming : ''}`}
+    >
       <div className={`${styles.avatar} ${styles[role]}`}>
         {role === 'user' ? (
           <User size={18} color='white' />

@@ -12,7 +12,7 @@ import {
   regenerateAnswer,
   renameChat,
   renameProject,
-  sendQuestion,
+  streamQuestion,
 } from './api/chatApi';
 import Sidebar from './components/Sidebar/Sidebar';
 import ChatHeader from './components/ChatHeader/ChatHeader';
@@ -23,6 +23,9 @@ import ProjectView from './components/ProjectView/ProjectView';
 import AppsPage from './components/AppsPage/AppsPage';
 import CodexPage from './components/CodexPage/CodexPage';
 import './App.css';
+
+// Shown (and saved by the backend) when Stop is pressed before any text arrived
+const STOPPED_NOTE = '*Stopped before an answer was written.*';
 
 function App() {
   const [chats, setChats] = useState([]); // list shown in the sidebar
@@ -48,6 +51,7 @@ function App() {
   // The chat the user opened last. A slow request for an older chat
   // must not overwrite the messages of the chat opened after it.
   const latestChatRef = useRef(null);
+  const stopRef = useRef(null); // AbortController of the answer being written
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -358,10 +362,24 @@ function App() {
     setConversations(prev => [...prev, tempUserMessage]);
     setIsLoading(true);
 
+    // The answer arrives word by word into this placeholder message
+    const streamingId = `streaming-${Date.now()}`;
+    const controller = new AbortController(); // the Stop button aborts it
+    stopRef.current = controller;
+
+    // Refresh Recents (shows a new chat / moves this chat to the top).
+    // Not awaited: if this fails, the answer is still shown normally.
+    const refreshChats = () =>
+      getChats()
+        .then(setChats)
+        .catch(error => console.error('Error refreshing chats:', error));
+
     try {
       // activeChatId null → the backend creates a new chat for this question
-      const { chat, userConversation, assistantConversation } =
-        await sendQuestion(question, activeChatId, {
+      const { assistantConversation } = await streamQuestion(
+        question,
+        activeChatId,
+        {
           // only what the backend needs (not the local preview link)
           attachments: attachments.map(({ name, mimeType, data }) => ({
             name,
@@ -373,42 +391,96 @@ function App() {
           projectId,
           appId,
           model: modelId,
-        });
-      // Replace temp message with real ones
-      setConversations(prev => {
-        const filtered = prev.filter(msg => msg.id !== tempUserMessage.id);
-        return [...filtered, userConversation, assistantConversation];
-      });
-      // The saved files are now loaded from the server: free the local previews
-      attachments.forEach(file => URL.revokeObjectURL(file.previewUrl));
-      // A new chat now has an id; keep it open for the next question
-      latestChatRef.current = chat.id;
-      setActiveChatId(chat.id);
-      // Refresh Recents: shows the new chat / moves this chat to the top.
-      // Not awaited: if this fails, the answer is still shown normally.
-      getChats()
-        .then(setChats)
-        .catch(error => console.error('Error refreshing chats:', error));
+        },
+        {
+          signal: controller.signal,
+          // The question is saved: show the saved version and an empty answer
+          onStart: ({ chat, userConversation }) => {
+            latestChatRef.current = chat.id; // a new chat now has an id
+            setActiveChatId(chat.id);
+            setConversations(prev => [
+              ...prev.filter(msg => msg.id !== tempUserMessage.id),
+              userConversation,
+              { id: streamingId, role: 'assistant', content: '', isStreaming: true },
+            ]);
+            // The saved files are loaded from the server: free the local previews
+            attachments.forEach(file => URL.revokeObjectURL(file.previewUrl));
+            refreshChats();
+          },
+          onText: text => {
+            setConversations(prev =>
+              prev.map(msg =>
+                msg.id === streamingId ? { ...msg, content: msg.content + text } : msg,
+              ),
+            );
+          },
+        },
+      );
+
+      // Finished: the placeholder becomes the saved answer
+      setConversations(prev =>
+        prev.map(msg => (msg.id === streamingId ? assistantConversation : msg)),
+      );
     } catch (error) {
+      if (controller.signal.aborted) {
+        // Stopped: keep what was written for now
+        setConversations(prev =>
+          prev.map(msg =>
+            msg.id === streamingId
+              ? { ...msg, isStreaming: false, content: msg.content.trim() || STOPPED_NOTE }
+              : msg,
+          ),
+        );
+        // Words already on the way when Stop was pressed are saved by the
+        // server but never shown here, so load the saved chat a moment later
+        // (the screen then matches what a page reload would show).
+        const stoppedChatId = latestChatRef.current;
+        if (stoppedChatId) {
+          setTimeout(() => {
+            getConversations(stoppedChatId)
+              .then(messages => {
+                if (latestChatRef.current === stoppedChatId) {
+                  setConversations(messages);
+                }
+              })
+              .catch(error => console.error('Error reloading chat:', error));
+          }, 1000);
+        }
+        return;
+      }
+
       console.error('Error posting conversation:', error);
 
-      // Extract error message from backend response or use a realistic fallback
+      // A safe message from the backend, or a general one (e.g. backend stopped)
       const errorMessage =
-        error.response?.data?.message ||
-        'There was an error generating a response.';
+        error.userMessage || 'There was an error generating a response.';
 
-      // Add error message to chat
-      const errorConversation = {
-        id: Date.now() + 1,
-        role: 'assistant',
-        content: errorMessage,
-        isError: true, // not saved: no Copy / Regenerate buttons
-      };
+      // The backend undid a new chat, so the screen is a new chat again
+      if (error.chatRemoved) {
+        latestChatRef.current = null;
+        setActiveChatId(null);
+        refreshChats();
+      }
 
-      setConversations(prev => [...prev, errorConversation]);
+      setConversations(prev => [
+        ...prev.filter(msg => msg.id !== streamingId),
+        {
+          id: Date.now() + 1,
+          role: 'assistant',
+          content: errorMessage,
+          isError: true, // not saved: no Copy / Regenerate buttons
+        },
+      ]);
     } finally {
+      stopRef.current = null;
       setIsLoading(false);
+      refreshChats(); // e.g. the chat moved to the top of Recents
     }
+  };
+
+  // Stop button: cancel the answer that is being written
+  const handleStop = () => {
+    stopRef.current?.abort();
   };
 
   // "Regenerate" under the last answer: ask again and replace that answer
@@ -511,6 +583,7 @@ function App() {
             <ChatInput
               handleSendMessage={handleSendMessage}
               isLoading={isLoading}
+              onStop={handleStop}
               deepResearch={deepResearch}
               onDeepResearchChange={setDeepResearch}
               placeholder={`New chat in ${activeProject.name}`}
@@ -531,6 +604,7 @@ function App() {
             <ChatInput
               handleSendMessage={handleSendMessage}
               isLoading={isLoading}
+              onStop={handleStop}
               deepResearch={deepResearch}
               onDeepResearchChange={setDeepResearch}
               appName={pendingApp?.name}

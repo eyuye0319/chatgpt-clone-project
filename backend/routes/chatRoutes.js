@@ -3,6 +3,7 @@ const express = require("express");
 // Import the controller functions
 const {
   deleteChat,
+  getApps,
   getImages,
   getAttachment,
   getChats,
@@ -26,6 +27,7 @@ router.patch("/chats/:id", updateChat); // rename and/or move to a project
 router.delete("/chats/:id", deleteChat);
 router.get("/attachments/:id", getAttachment);
 router.get("/images", getImages);
+router.get("/apps", getApps);
 router.get("/projects", getProjects);
 router.post("/projects", createProject);
 router.patch("/projects/:id", renameProject);

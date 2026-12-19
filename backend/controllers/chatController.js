@@ -4,8 +4,9 @@ const Project = require("../models/projectModel");
 const Attachment = require("../models/attachmentModel");
 const { generateAnswer } = require("../services/geminiService");
 const { parseAttachments } = require("../utils/attachments");
+const { findApp, listApps } = require("../services/apps");
 
-const MAX_QUESTION_LENGTH = 4000; // protect against huge requests
+const MAX_QUESTION_LENGTH = 10000; // protect against huge requests (room for pasted code)
 const HISTORY_LIMIT = 10; // how many previous messages to send as context
 const MAX_SEARCH_LENGTH = 100; // longest accepted "Search chats" text
 const MAX_TITLE_LENGTH = 100; // longest chat title a user can type
@@ -178,6 +179,14 @@ const createConversation = async (req, res) => {
       .json({ success: false, message: "Project not found." });
   }
 
+  // appId (optional): start the new chat with an app ("Apps" page or "Codex").
+  // Only ids from services/apps.js are accepted.
+  const appId = req.body.appId ?? null;
+
+  if (appId !== null && (typeof appId !== "string" || !findApp(appId))) {
+    return res.status(400).json({ success: false, message: "Unknown app." });
+  }
+
   const existingChat = chatId ? await Chat.findById(chatId) : null;
 
   if (chatId && !existingChat) {
@@ -187,6 +196,9 @@ const createConversation = async (req, res) => {
   // ---- 2. Load this chat's recent history (a new chat has none) ----
   const history = existingChat ? await getRecentHistory(existingChat.id) : [];
 
+  // A chat keeps the app it was started with, so follow-up questions use it too
+  const app = findApp(existingChat ? existingChat.app_id : appId) || null;
+
   // ---- 3. Ask Gemini ----
   let answer;
   try {
@@ -194,6 +206,7 @@ const createConversation = async (req, res) => {
       files,
       thinking,
       deepResearch,
+      app,
     });
   } catch (error) {
     // Log the real reason for the developer, send a safe message to the user
@@ -210,7 +223,11 @@ const createConversation = async (req, res) => {
   // ---- 4. Save both messages (only after Gemini succeeded) ----
   // A new chat is created only now, so a failed AI call leaves no empty chat
   const chat =
-    existingChat || (await Chat.create(trimmedQuestion, projectId || null));
+    existingChat ||
+    (await Chat.create(trimmedQuestion, {
+      projectId: projectId || null,
+      appId: app ? app.id : null,
+    }));
 
   const userConversation = await Conversation.create(
     "user",
@@ -397,8 +414,18 @@ const getImages = async (req, res) => {
   });
 };
 
+// GET /api/chat/apps
+// The ready-made helpers for the "Apps" page (without their AI rules)
+const getApps = (req, res) => {
+  res.status(200).json({
+    success: true,
+    data: { apps: listApps() },
+  });
+};
+
 module.exports = {
   deleteChat,
+  getApps,
   getImages,
   getAttachment,
   getChats,

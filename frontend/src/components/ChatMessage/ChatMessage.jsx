@@ -1,5 +1,6 @@
 import { User, Bot, FileText } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm'; // tables, ~~strikethrough~~, task lists
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import { attachmentUrl } from '../../api/chatApi';
@@ -78,7 +79,7 @@ export default function ChatMessage({ role, content, attachments = [] }) {
           </>
         ) : (
           <div className={styles.markdownBody}>
-            <ReactMarkdown components={markdownComponents}>
+            <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
               {content}
             </ReactMarkdown>
           </div>

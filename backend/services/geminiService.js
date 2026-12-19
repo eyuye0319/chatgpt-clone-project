@@ -51,10 +51,16 @@ const isTemporaryError = (error) =>
 /**
  * Sends the request to ONE Gemini model and returns the answer text.
  */
-const askModel = async (model, contents, { thinking, deepResearch }) => {
-  const instruction = deepResearch
-    ? SYSTEM_INSTRUCTION + DEEP_RESEARCH_INSTRUCTION
-    : SYSTEM_INSTRUCTION;
+const askModel = async (model, contents, { thinking, deepResearch, app }) => {
+  let instruction = SYSTEM_INSTRUCTION;
+
+  // An app (sidebar "Apps" or "Codex") adds its own rules on top of the main ones
+  if (app) {
+    instruction += `\n\nACTIVE APP: ${app.name}\n${app.instruction}`;
+  }
+  if (deepResearch) {
+    instruction += DEEP_RESEARCH_INSTRUCTION;
+  }
 
   const body = {
     systemInstruction: { parts: [{ text: instruction }] },
@@ -100,12 +106,13 @@ const askModel = async (model, contents, { thinking, deepResearch }) => {
  * @param {Array<{mimeType: string, buffer: Buffer}>} [options.files] - images/PDFs sent with the question
  * @param {boolean} [options.thinking] - reason longer before answering
  * @param {boolean} [options.deepResearch] - write a long, structured report
+ * @param {{name: string, instruction: string}} [options.app] - app whose rules to add
  * @returns {Promise<string>} the AI's answer text
  */
 const generateAnswer = async (
   history,
   question,
-  { files = [], thinking = false, deepResearch = false } = {}
+  { files = [], thinking = false, deepResearch = false, app = null } = {}
 ) => {
   // Convert our messages into Gemini's format ("assistant" → "model")
   const contents = history.map((message) => ({
@@ -128,14 +135,14 @@ const generateAnswer = async (
   const fallbackModel = process.env.GEMINI_FALLBACK_MODEL;
 
   try {
-    return await askModel(mainModel, contents, { thinking, deepResearch });
+    return await askModel(mainModel, contents, { thinking, deepResearch, app });
   } catch (error) {
     // Only switch models for temporary problems, not for e.g. an invalid API key
     if (!fallbackModel || !isTemporaryError(error)) {
       throw error;
     }
     console.warn(`${mainModel} is busy, trying fallback model ${fallbackModel}`);
-    return await askModel(fallbackModel, contents, { thinking, deepResearch });
+    return await askModel(fallbackModel, contents, { thinking, deepResearch, app });
   }
 };
 

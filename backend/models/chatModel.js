@@ -13,9 +13,10 @@ const makeTitle = (question) => {
 
 // All chats, most recently used first (for the sidebar).
 // project_id tells which project a chat is in (null = none, shown in Recents).
+// app_id tells which app the chat was started with (null = a normal chat).
 const findAll = async () => {
   const [rows] = await db.query(
-    "SELECT id, title, project_id, created_at, updated_at FROM chats ORDER BY updated_at DESC, id DESC"
+    "SELECT id, title, project_id, app_id, created_at, updated_at FROM chats ORDER BY updated_at DESC, id DESC"
   );
   return rows;
 };
@@ -25,7 +26,7 @@ const findAll = async () => {
 const search = async (text, limit = 50) => {
   const pattern = `%${text.replace(/[\\%_]/g, "\\$&")}%`;
   const [rows] = await db.query(
-    `SELECT c.id, c.title, c.project_id, c.created_at, c.updated_at
+    `SELECT c.id, c.title, c.project_id, c.app_id, c.created_at, c.updated_at
      FROM chats c
      WHERE c.title LIKE ?
         OR EXISTS (
@@ -42,21 +43,21 @@ const search = async (text, limit = 50) => {
 // One chat by id, or undefined if it does not exist
 const findById = async (id) => {
   const [rows] = await db.query(
-    "SELECT id, title, project_id FROM chats WHERE id = ?",
+    "SELECT id, title, project_id, app_id FROM chats WHERE id = ?",
     [id]
   );
   return rows[0];
 };
 
-// Create a chat titled after its first question,
-// optionally inside a project (projectId null = not in a project)
-const create = async (firstQuestion, projectId = null) => {
+// Create a chat titled after its first question.
+// projectId: put it inside a project; appId: started from an app (both optional)
+const create = async (firstQuestion, { projectId = null, appId = null } = {}) => {
   const title = makeTitle(firstQuestion);
   const [result] = await db.query(
-    "INSERT INTO chats (title, project_id) VALUES (?, ?)",
-    [title, projectId]
+    "INSERT INTO chats (title, project_id, app_id) VALUES (?, ?, ?)",
+    [title, projectId, appId]
   );
-  return { id: result.insertId, title, project_id: projectId };
+  return { id: result.insertId, title, project_id: projectId, app_id: appId };
 };
 
 // Give a chat a new title. updated_at is kept as it was, so renaming

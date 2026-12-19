@@ -7,6 +7,19 @@
   gap: 24px;
 }
 
+/* New, empty chat: only the greeting, sized to its text, so the input can
+   sit right under it in the middle of the page */
+.messagesEmpty {
+  flex: 0 0 auto;
+  overflow: visible;
+  padding: 0 0 8px;
+}
+
+.messagesEmpty .empty {
+  height: auto;
+  font-size: 28px;
+}
+
 .empty {
   display: flex;
   flex-direction: column;

@@ -65,7 +65,7 @@ export default function MessageList({
       {showDots && (
         <div className={styles.loadingContainer}>
           <div className={styles.loadingAvatar}>
-            <Bot size={18} color='white' />
+            <Bot size={12} color='white' />
           </div>
           <div className={styles.loading}>
             <div className={styles.loadingDot}></div>

@@ -10,6 +10,7 @@ import {
   getProjects,
   moveChatToProject,
   regenerateAnswer,
+  switchVersion,
   renameChat,
   renameProject,
   streamQuestion,
@@ -398,7 +399,7 @@ function App() {
 
     try {
       // activeChatId null → the backend creates a new chat for this question
-      const { assistantConversation } = await streamQuestion(
+      const { assistantConversation, conversations: savedChat } = await streamQuestion(
         question,
         activeChatId,
         {
@@ -440,10 +441,15 @@ function App() {
         },
       );
 
-      // Finished: the placeholder becomes the saved answer
-      setConversations(prev =>
-        prev.map(msg => (msg.id === streamingId ? assistantConversation : msg)),
-      );
+      if (savedChat) {
+        // After an edit the whole chat comes back, with the "< 2/2 >" info
+        if (latestChatRef.current === activeChatId) setConversations(savedChat);
+      } else {
+        // Finished: the placeholder becomes the saved answer
+        setConversations(prev =>
+          prev.map(msg => (msg.id === streamingId ? assistantConversation : msg)),
+        );
+      }
     } catch (error) {
       if (controller.signal.aborted) {
         // Stopped: keep what was written for now
@@ -524,7 +530,21 @@ function App() {
     handleSendMessage(text, { editMessageId: messageId });
   };
 
-  // "Regenerate" under the last answer: ask again and replace that answer
+  // "< 2/3 >" on a message: show another version of it (and what followed it)
+  const handleSwitchVersion = async messageId => {
+    if (isLoading || !activeChatId) return;
+    const chatId = activeChatId;
+    try {
+      const messages = await switchVersion(chatId, messageId);
+      if (latestChatRef.current === chatId) setConversations(messages);
+    } catch (error) {
+      console.error('Error switching version:', error);
+      alert(error.response?.data?.message || 'Could not show that version.');
+    }
+  };
+
+  // "Regenerate" under the last answer: ask again; the new answer becomes
+  // another version of it
   const handleRegenerate = async () => {
     if (isLoading || !activeChatId) return;
     const chatId = activeChatId;
@@ -536,9 +556,10 @@ function App() {
     setIsLoading(true);
 
     try {
-      const answer = await regenerateAnswer(chatId, modelId);
+      // The chat comes back showing the new answer; the old one is version 1
+      const messages = await regenerateAnswer(chatId, modelId);
       if (latestChatRef.current === chatId) {
-        setConversations(prev => [...prev, answer]);
+        setConversations(messages);
       }
     } catch (error) {
       console.error('Error regenerating answer:', error);
@@ -641,6 +662,7 @@ function App() {
               emptyText={pendingApp?.description}
               onRegenerate={activeChatId ? handleRegenerate : undefined}
               onEdit={activeChatId ? handleEditMessage : undefined}
+              onSwitchVersion={activeChatId ? handleSwitchVersion : undefined}
             />
 
             <ChatInput

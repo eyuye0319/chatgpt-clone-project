@@ -21,6 +21,23 @@ Use them to answer technology questions. If an attachment is not related to thes
 Format answers in Markdown. Put code in code blocks with the language name (for example \`\`\`javascript).
 Explain clearly and simply, as if teaching a university student.`;
 
+// Added to the rules above when the user chose "Deep research".
+// The free Gemini tier cannot search the web, so the report must say that
+// it comes from the model's own knowledge, and must not invent sources.
+const DEEP_RESEARCH_INSTRUCTION = `
+
+DEEP RESEARCH MODE
+The user wants a thorough research report on their question. The topic rules above still apply.
+Write the report in Markdown with this structure:
+1. "## Summary": the answer in 3 to 5 sentences.
+2. Several "##" sections that cover, where they apply: background, how it works,
+   the main options or approaches (compare them in a Markdown table), code examples,
+   best practices, common mistakes, and security or performance points.
+3. "## Recommendations": clear, practical advice.
+You cannot browse the web, so base the report on your own knowledge only.
+Never invent sources, links, quotes or statistics.
+End with this line in italics: "This report is based on the AI model's knowledge, without web search. Check the official documentation for recent changes."`;
+
 // Build the Gemini API URL for a given model name
 const getApiUrl = (model) =>
   `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
@@ -34,14 +51,19 @@ const isTemporaryError = (error) =>
 /**
  * Sends the request to ONE Gemini model and returns the answer text.
  */
-const askModel = async (model, contents, thinking) => {
+const askModel = async (model, contents, { thinking, deepResearch }) => {
+  const instruction = deepResearch
+    ? SYSTEM_INSTRUCTION + DEEP_RESEARCH_INSTRUCTION
+    : SYSTEM_INSTRUCTION;
+
   const body = {
-    systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
+    systemInstruction: { parts: [{ text: instruction }] },
     contents,
   };
 
-  // "Thinking" mode: the model reasons longer before answering
-  if (thinking) {
+  // "Thinking" mode: the model reasons longer before answering.
+  // Deep research always thinks.
+  if (thinking || deepResearch) {
     body.generationConfig = { thinkingConfig: { thinkingLevel: "high" } };
   }
 
@@ -50,7 +72,8 @@ const askModel = async (model, contents, thinking) => {
       "Content-Type": "application/json",
       "x-goog-api-key": process.env.GEMINI_API_KEY, // key stays on the server
     },
-    timeout: thinking ? 90000 : 45000, // thinking takes longer
+    // Thinking takes longer, a research report longer still
+    timeout: deepResearch ? 150000 : thinking ? 90000 : 45000,
   });
 
   // Gemini's answer is inside candidates[0].content.parts
@@ -76,9 +99,14 @@ const askModel = async (model, contents, thinking) => {
  * @param {object} [options]
  * @param {Array<{mimeType: string, buffer: Buffer}>} [options.files] - images/PDFs sent with the question
  * @param {boolean} [options.thinking] - reason longer before answering
+ * @param {boolean} [options.deepResearch] - write a long, structured report
  * @returns {Promise<string>} the AI's answer text
  */
-const generateAnswer = async (history, question, { files = [], thinking = false } = {}) => {
+const generateAnswer = async (
+  history,
+  question,
+  { files = [], thinking = false, deepResearch = false } = {}
+) => {
   // Convert our messages into Gemini's format ("assistant" → "model")
   const contents = history.map((message) => ({
     role: message.role === "assistant" ? "model" : "user",
@@ -100,14 +128,14 @@ const generateAnswer = async (history, question, { files = [], thinking = false 
   const fallbackModel = process.env.GEMINI_FALLBACK_MODEL;
 
   try {
-    return await askModel(mainModel, contents, thinking);
+    return await askModel(mainModel, contents, { thinking, deepResearch });
   } catch (error) {
     // Only switch models for temporary problems, not for e.g. an invalid API key
     if (!fallbackModel || !isTemporaryError(error)) {
       throw error;
     }
     console.warn(`${mainModel} is busy, trying fallback model ${fallbackModel}`);
-    return await askModel(fallbackModel, contents, thinking);
+    return await askModel(fallbackModel, contents, { thinking, deepResearch });
   }
 };
 

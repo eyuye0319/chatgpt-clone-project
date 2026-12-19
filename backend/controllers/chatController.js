@@ -7,6 +7,7 @@ const { parseAttachments } = require("../utils/attachments");
 const MAX_QUESTION_LENGTH = 4000; // protect against huge requests
 const HISTORY_LIMIT = 10; // how many previous messages to send as context
 const MAX_SEARCH_LENGTH = 100; // longest accepted "Search chats" text
+const MAX_TITLE_LENGTH = 100; // longest chat title a user can type
 
 // chatId arrives as text ("5") in a URL or as a number in JSON.
 // Returns the number, null when it was not sent, or NaN when it is invalid.
@@ -238,9 +239,84 @@ const getAttachment = async (req, res) => {
 };
 
 // Export the functions so the routes file can use them
+// PATCH /api/chat/chats/:id   body: { "title": "Docker basics" }
+// Renames a chat
+const renameChat = async (req, res) => {
+  const id = parseChatId(req.params.id);
+
+  if (!id) {
+    return res.status(400).json({
+      success: false,
+      message: "Chat id must be a positive whole number.",
+    });
+  }
+
+  const title = req.body?.title;
+
+  if (typeof title !== "string" || title.trim() === "") {
+    return res.status(400).json({
+      success: false,
+      message: "Title is required and must be text.",
+    });
+  }
+
+  // One line, like the titles made from the first question
+  const cleanTitle = title.replace(/\s+/g, " ").trim();
+
+  if (cleanTitle.length > MAX_TITLE_LENGTH) {
+    return res.status(400).json({
+      success: false,
+      message: `Title must be ${MAX_TITLE_LENGTH} characters or fewer.`,
+    });
+  }
+
+  const found = await Chat.rename(id, cleanTitle);
+
+  if (!found) {
+    return res.status(404).json({
+      success: false,
+      message: "Chat not found.",
+    });
+  }
+
+  res.status(200).json({
+    success: true,
+    data: { chat: { id, title: cleanTitle } },
+  });
+};
+
+// DELETE /api/chat/chats/:id
+// Deletes a chat with all its messages and files
+const deleteChat = async (req, res) => {
+  const id = parseChatId(req.params.id);
+
+  if (!id) {
+    return res.status(400).json({
+      success: false,
+      message: "Chat id must be a positive whole number.",
+    });
+  }
+
+  const found = await Chat.remove(id);
+
+  if (!found) {
+    return res.status(404).json({
+      success: false,
+      message: "Chat not found.",
+    });
+  }
+
+  res.status(200).json({
+    success: true,
+    message: "Chat deleted.",
+  });
+};
+
 module.exports = {
+  deleteChat,
   getAttachment,
   getChats,
+  renameChat,
   getConversations,
   createConversation,
 };

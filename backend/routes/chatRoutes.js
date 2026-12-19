@@ -2,8 +2,10 @@ const express = require("express");
 
 // Import the controller functions
 const {
+  deleteChat,
   getAttachment,
   getChats,
+  renameChat,
   getConversations,
   createConversation,
 } = require("../controllers/chatController");
@@ -13,6 +15,8 @@ const router = express.Router();
 
 // Connect each URL + method to its controller
 router.get("/chats", getChats);
+router.patch("/chats/:id", renameChat);
+router.delete("/chats/:id", deleteChat);
 router.get("/attachments/:id", getAttachment);
 router.get("/conversations", getConversations);
 router.post("/conversations", createConversation);

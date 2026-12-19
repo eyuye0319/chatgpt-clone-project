@@ -84,6 +84,10 @@ The app sends questions to `POST /api/chat/conversations/stream`. The backend ca
 - **Stop:** the browser aborts the request. The server notices the closed connection (`res.on("close")`), aborts the Gemini request with an `AbortController`, and saves the text written so far. A moment later the browser reloads the chat, so the screen shows exactly what was saved.
 - **Errors:** the fallback model is only tried if no text was sent yet (otherwise the user would see two answers mixed). On failure the saved question is removed again, so a failed question does not stay in the chat.
 
+## Editing a question
+
+When a question is edited (`editMessageId`), Gemini gets only the messages **before** that question as history, so the new answer does not depend on the replaced part of the chat. The edited question's files are sent again. The old messages are deleted only after the new answer is saved (or stopped), so a failed AI call leaves the chat unchanged.
+
 ## Model selection and fallback
 
 The header's model picker sends `model: "flash"` or `"lite"` with each question (and with Regenerate). The chosen model is asked first and the other one is the fallback, so a busy model never leaves the user without an answer.

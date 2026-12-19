@@ -21,6 +21,7 @@ The React frontend was provided by Evangadi Education. This project adds the bac
 - Tables in answers are shown as real tables.
 - **Model picker** in the header: Gemini Flash (best answers) or Gemini Flash-Lite (fastest). The choice is remembered.
 - **Answers appear word by word** (streaming), like ChatGPT. The **■ Stop** button ends an answer early; the part already written is kept.
+- **Edit a sent question:** hover your message and click the pencil, change the text, then **Send** (or Enter; Escape cancels). The new question replaces the old one and everything after it, and gets a fresh answer.
 - **Under each answer:** Copy, Read aloud (the browser speaks the answer) and, on the last answer, **Regenerate**. Code blocks have their own **Copy** button.
 - **Multi-line input:** Enter sends, Shift+Enter starts a new line, and the box grows with the text.
 - **Voice typing:** the microphone button writes what you say into the box (Chrome and Edge).

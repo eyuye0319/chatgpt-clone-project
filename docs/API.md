@@ -158,6 +158,7 @@ Sends a question to the AI, saves the question and the answer, and returns both.
 | `model` | string | Optional. `"flash"` (default) or `"lite"`: the model picked in the header (see `GET /chat/models`). The other model is the fallback when the chosen one is busy. `400 Unknown model.` for any other value. |
 | `appId` | string | Optional. Only used when a new chat is created: the chat starts with this app (an id from `GET /chat/apps`, or `"codex"` for the Codex page) and keeps it for all follow-up questions. `400 Unknown app.` for any other value. |
 | `projectId` | number | Optional. Only used when a new chat is created (no `chatId`): the chat is created inside this project. `404` if the project does not exist. |
+| `editMessageId` | number | Optional. **Edit** a question already sent: the id of a user message in this chat (`chatId` is required). The new question is answered using only the messages before it, then the edited question and everything after it are deleted. If no new `attachments` are sent, the edited question's files are kept. If the AI fails, nothing is deleted. `404` if the message is not a question in this chat. |
 
 Only the history of the same chat is sent to Gemini as context, so separate chats do not mix. Files are sent to Gemini with the question they belong to, and saved in MySQL. In the response and in GET, each user message has an `attachments` list of `{ id, name, mimeType }` (no file bytes).
 

@@ -54,11 +54,18 @@ export const getConversations = async chatId => {
 // options.thinking: true → the AI thinks longer before answering
 // options.deepResearch: true → the AI writes a long, structured report
 // options.projectId: start the new chat inside this project
+// options.appId: start the new chat with an app (e.g. "sql-helper" or "codex")
 // returns { chat, userConversation, assistantConversation }
 export const sendQuestion = async (
   question,
   chatId = null,
-  { attachments = [], thinking = false, deepResearch = false, projectId = null } = {},
+  {
+    attachments = [],
+    thinking = false,
+    deepResearch = false,
+    projectId = null,
+    appId = null,
+  } = {},
 ) => {
   const response = await axios.post(`${API_BASE_URL}/chat/conversations`, {
     question,
@@ -67,6 +74,7 @@ export const sendQuestion = async (
     thinking,
     deepResearch,
     projectId,
+    appId,
   });
   return response.data.data;
 };
@@ -76,6 +84,12 @@ export const sendQuestion = async (
 export const getImages = async () => {
   const response = await axios.get(`${API_BASE_URL}/chat/images`);
   return response.data.data.images;
+};
+
+// GET /api/chat/apps → [{ id, name, description, icon, starter }]
+export const getApps = async () => {
+  const response = await axios.get(`${API_BASE_URL}/chat/apps`);
+  return response.data.data.apps;
 };
 
 // ---- Projects (folders that group chats) ----

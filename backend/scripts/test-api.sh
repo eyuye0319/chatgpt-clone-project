@@ -78,6 +78,27 @@ check "Search given twice" 400 \
 check "Search too long" 400 \
   "$BASE_URL/api/chat/chats?search=$(printf 'a%.0s' $(seq 1 101))"
 
+check "Rename unknown chat" 404 \
+  -X PATCH "$BASE_URL/api/chat/chats/999999" \
+  -H "Content-Type: application/json" \
+  -d '{"title":"New title"}'
+
+check "Rename with empty title" 400 \
+  -X PATCH "$BASE_URL/api/chat/chats/999999" \
+  -H "Content-Type: application/json" \
+  -d '{"title":"   "}'
+
+check "Rename with invalid id" 400 \
+  -X PATCH "$BASE_URL/api/chat/chats/abc" \
+  -H "Content-Type: application/json" \
+  -d '{"title":"New title"}'
+
+check "Delete unknown chat" 404 \
+  -X DELETE "$BASE_URL/api/chat/chats/999999"
+
+check "Delete with invalid id" 400 \
+  -X DELETE "$BASE_URL/api/chat/chats/0"
+
 check "GET conversations of unknown chat" 404 \
   "$BASE_URL/api/chat/conversations?chatId=999999"
 

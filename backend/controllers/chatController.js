@@ -1,4 +1,5 @@
 const Conversation = require("../models/conversationModel");
+const Chat = require("../models/chatModel");
 const { generateAnswer } = require("../services/geminiService");
 
 const MAX_QUESTION_LENGTH = 4000; // protect against huge requests
@@ -14,6 +15,17 @@ const getRecentHistory = async () => {
   }
 
   return history;
+};
+
+// GET /api/chat/chats
+// Returns all chats, most recently used first (for the sidebar)
+const getChats = async (req, res) => {
+  const chats = await Chat.findAll();
+
+  res.status(200).json({
+    success: true,
+    data: { chats },
+  });
 };
 
 // GET /api/chat/conversations
@@ -89,8 +101,9 @@ const createConversation = async (req, res) => {
   });
 };
 
-// Export both functions so the routes file can use them
+// Export the functions so the routes file can use them
 module.exports = {
+  getChats,
   getConversations,
   createConversation,
 };

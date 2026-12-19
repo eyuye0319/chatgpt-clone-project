@@ -2,6 +2,7 @@ const express = require("express");
 
 // Import the controller functions
 const {
+  getChats,
   getConversations,
   createConversation,
 } = require("../controllers/chatController");
@@ -10,6 +11,7 @@ const {
 const router = express.Router();
 
 // Connect each URL + method to its controller
+router.get("/chats", getChats);
 router.get("/conversations", getConversations);
 router.post("/conversations", createConversation);
 

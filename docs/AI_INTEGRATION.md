@@ -43,6 +43,32 @@ Gemini is **stateless**: it does not remember earlier requests. To support follo
 - History comes only from the **same chat**. A new chat starts with no history, so separate chats never mix topics.
 - History must start with a `user` message, so leading `assistant` messages are dropped.
 
+## Attached files and Thinking (the "+" menu)
+
+**Files.** Images and PDFs travel from the browser as base64 text. The backend checks them (type, size, count), then adds each one to the question as an `inlineData` part:
+
+```json
+{
+  "role": "user",
+  "parts": [
+    { "text": "Why does this code crash?" },
+    { "inlineData": { "mimeType": "image/png", "data": "iVBORw0KGgo..." } }
+  ]
+}
+```
+
+Gemini reads the image or PDF together with the text. The system instruction also covers files: a screenshot of code or an error is answered, an off-topic picture gets the polite rejection. Files are saved in the `attachments` table, but only the newest question's files are sent to Gemini; earlier messages are sent as text only, to keep requests small.
+
+**Thinking.** When Thinking is on, the request adds:
+
+```json
+{ "generationConfig": { "thinkingConfig": { "thinkingLevel": "high" } } }
+```
+
+The model then reasons longer before answering (better for tricky questions, but slower), so the timeout is raised from 45 to 90 seconds.
+
+**Not available on the free tier.** Testing the API key showed that image generation (`limit: 0`) and Google Search grounding (429) are not included in the free tier, so these menu items are shown disabled instead of pretending to work.
+
 ## Model selection and fallback
 
 | Setting                 | Value                   | Purpose                                     |

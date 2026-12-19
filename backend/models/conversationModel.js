@@ -10,6 +10,15 @@ const findAll = async () => {
   return rows;
 };
 
+// Get the messages of one chat, oldest first
+const findByChat = async (chatId) => {
+  const [rows] = await db.query(
+    "SELECT id, role, content, created_at FROM conversations WHERE chat_id = ? ORDER BY id ASC",
+    [chatId]
+  );
+  return rows;
+};
+
 // Get the newest `limit` messages, returned oldest first
 const findRecent = async (limit) => {
   // "?" is a placeholder: mysql2 inserts the value safely (no SQL injection)
@@ -29,4 +38,4 @@ const create = async (role, content) => {
   return { id: result.insertId, role, content };
 };
 
-module.exports = { findAll, findRecent, create };
+module.exports = { findAll, findByChat, findRecent, create };

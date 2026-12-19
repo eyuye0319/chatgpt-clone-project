@@ -89,4 +89,4 @@ See [docs/TESTING.md](docs/TESTING.md) for the Postman collection and full test 
 - [x] Folder structure and server refactoring (routes, controllers, error handling)
 - [x] POST API with Gemini integration ([how it works](docs/AI_INTEGRATION.md))
 - [x] GET API for saved conversations ([API reference](docs/API.md))
-- [ ] Frontend connected to the backend
+- [x] Frontend connected to the backend ([test results](docs/TESTING.md#frontend-integration-2026-12-19))

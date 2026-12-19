@@ -55,6 +55,24 @@ const create = async (firstQuestion) => {
   return { id: result.insertId, title };
 };
 
+// Give a chat a new title. updated_at is kept as it was, so renaming
+// does not move the chat to the top of Recents (like ChatGPT).
+// Returns true if the chat existed.
+const rename = async (id, title) => {
+  const [result] = await db.query(
+    "UPDATE chats SET title = ?, updated_at = updated_at WHERE id = ?",
+    [title, id]
+  );
+  return result.affectedRows > 0;
+};
+
+// Delete a chat. Its messages and their files are deleted with it
+// (ON DELETE CASCADE in the schema). Returns true if the chat existed.
+const remove = async (id) => {
+  const [result] = await db.query("DELETE FROM chats WHERE id = ?", [id]);
+  return result.affectedRows > 0;
+};
+
 // Mark a chat as just used, so it moves to the top of the list
 const touch = async (id) => {
   await db.query("UPDATE chats SET updated_at = CURRENT_TIMESTAMP WHERE id = ?", [
@@ -62,4 +80,13 @@ const touch = async (id) => {
   ]);
 };
 
-module.exports = { findAll, search, findById, create, touch, makeTitle };
+module.exports = {
+  findAll,
+  search,
+  findById,
+  create,
+  rename,
+  remove,
+  touch,
+  makeTitle,
+};

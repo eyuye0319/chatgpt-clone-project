@@ -150,11 +150,12 @@ Sends a question to the AI, saves the question and the answer, and returns both.
 
 | Field      | Type   | Rules                                                         |
 | ---------- | ------ | ------------------------------------------------------------- |
-| `question` | string | Required, not empty, max 4000 characters                      |
+| `question` | string | Required, not empty, max 10,000 characters (room for pasted code) |
 | `chatId`   | number | Optional. Adds the question to this chat. Without it (or `null`), a **new chat** is created, titled after the question. |
 | `attachments` | array | Optional, up to 3 files: `[{ "name": "error.png", "mimeType": "image/png", "data": "<base64>" }]`. PNG, JPEG, WebP or PDF, max 5 MB each. |
 | `thinking` | boolean | Optional. `true` makes the model think longer before answering ("Thinking" in the + menu). |
 | `deepResearch` | boolean | Optional. `true` asks for a long, structured research report ("Deep research" in the sidebar or the + menu). Always thinks; no web search. |
+| `appId` | string | Optional. Only used when a new chat is created: the chat starts with this app (an id from `GET /chat/apps`, or `"codex"` for the Codex page) and keeps it for all follow-up questions. `400 Unknown app.` for any other value. |
 | `projectId` | number | Optional. Only used when a new chat is created (no `chatId`): the chat is created inside this project. `404` if the project does not exist. |
 
 Only the history of the same chat is sent to Gemini as context, so separate chats do not mix. Files are sent to Gemini with the question they belong to, and saved in MySQL. In the response and in GET, each user message has an `attachments` list of `{ id, name, mimeType }` (no file bytes).
@@ -221,6 +222,31 @@ Lists every **image** attached in any chat (PDFs are left out), newest first, at
 
 ---
 
+## GET `/chat/apps`
+
+The ready-made helpers of the **Apps** page. Each app's rules for the AI stay on the server (`backend/services/apps.js`); only these fields are sent:
+
+```json
+{
+  "success": true,
+  "data": {
+    "apps": [
+      {
+        "id": "sql-helper",
+        "name": "SQL Helper",
+        "description": "Writes and explains MySQL queries.",
+        "icon": "database",
+        "starter": "Describe the data you need, or paste a query"
+      }
+    ]
+  }
+}
+```
+
+Apps: Code Explainer, SQL Helper, Regex Builder, Commit Message Writer, Interview Coach, README Writer. The `codex` app (used by the Codex page) is not listed.
+
+---
+
 ## Projects
 
 Projects are folders that group chats (sidebar **Projects**). Chats inside a project are listed on the project's page instead of in Recents.
@@ -265,7 +291,7 @@ To start a chat inside a project, send `projectId` with the first question (see 
 | 400    | `question` missing                     | `Question is required.`                                            |
 | 400    | `question` is not a string             | `Question must be text.`                                           |
 | 400    | `question` is empty or only spaces     | `Question cannot be empty.`                                        |
-| 400    | `question` longer than 4000 characters | `Question is too long (maximum 4000 characters).`                  |
+| 400    | `question` longer than 10,000 characters | `Question is too long (maximum 10000 characters).`               |
 | 400    | Request body is not valid JSON         | `Invalid JSON in request body.`                                    |
 | 400    | `chatId` is not a positive whole number | `chatId must be a positive number.`                                |
 | 404    | `chatId` does not exist                | `Chat not found.`                                                  |

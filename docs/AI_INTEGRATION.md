@@ -71,6 +71,8 @@ The model then reasons longer before answering (better for tricky questions, but
 
 ChatGPT's Deep research searches the web, but Google Search grounding is not in the Gemini free tier. So the rules tell the model to use only its own knowledge, **never to invent sources, links or statistics**, and to end with: *"This report is based on the AI model's knowledge, without web search. Check the official documentation for recent changes."* The topic rules still apply: an off-topic research question gets the normal rejection.
 
+**Apps and Codex.** An app is a ready-made helper (for example SQL Helper or Regex Builder). Its rules are added to the system instruction under `ACTIVE APP: <name>`. The rules are stored only in `backend/services/apps.js`: the browser sends just an app id from a fixed list, so a user cannot send their own instructions to the model this way. The chat saves its `app_id`, so follow-up questions use the same app. The Codex page uses a hidden `codex` app, a code reviewer that shows complete corrected code and lists its changes. It builds a request like *"Find bugs and security problems in this code and show the fixed version"* followed by the code in a fenced block. The code is only read by the model, never run.
+
 **Not available on the free tier.** Testing the API key showed that image generation (`limit: 0`) and Google Search grounding (429) are not included in the free tier, so these menu items are shown disabled instead of pretending to work.
 
 ## Model selection and fallback

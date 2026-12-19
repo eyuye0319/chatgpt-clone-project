@@ -16,6 +16,8 @@ The React frontend was provided by Evangadi Education. This project adds the bac
 - **Images:** a gallery of every image attached in your chats; click one to open its chat.
 - **Projects:** folders for chats. Create a project, start a chat inside it, or move chats in and out with **"..." → Move to project**. Deleting a project keeps its chats.
 - **Deep research** (sidebar or + menu): the next answer is a long, structured report with a summary, comparison table, examples and recommendations. It uses the AI's own knowledge, because web search is not in the Gemini free tier.
+- **Apps:** ready-made helpers (Code Explainer, SQL Helper, Regex Builder, Commit Message Writer, Interview Coach, README Writer). Picking one starts a chat where the AI acts as that helper.
+- **Codex:** paste code, choose the language, then **Explain**, **Find bugs**, **Improve** or **Write tests**. The answer opens in a new chat; the code is never run.
 - Tables in answers are shown as real tables.
 - **Rename and delete chats** from the **"..."** menu next to each chat, like ChatGPT. Deleting asks first and also removes the chat's messages and files.
 - **"+" menu like ChatGPT:**
@@ -54,6 +56,7 @@ chatgpt-clone/
 │   ├── utils/attachments.js           # Checks attached files
 │   ├── models/conversationModel.js    # SQL for the messages table
 │   ├── services/geminiService.js      # Gemini API calls + system instruction
+│   ├── services/apps.js               # Apps and Codex: their rules for the AI
 │   ├── middleware/errorHandler.js     # 404 and error responses
 │   ├── db/schema.sql                  # Database and table definitions
 │   ├── db/migrations/                 # Upgrades for existing databases
@@ -74,6 +77,7 @@ chatgpt-clone/
 | PATCH  | `/api/chat/chats/:id`      | Rename and/or move a chat: `{ "title": "...", "projectId": 3 }` |
 | DELETE | `/api/chat/chats/:id`      | Delete a chat with its messages and files  |
 | GET    | `/api/chat/images`         | List attached images for the gallery       |
+| GET    | `/api/chat/apps`           | List the Apps (ready-made helpers)         |
 | GET    | `/api/chat/projects`       | List projects                              |
 | POST   | `/api/chat/projects`       | Create a project: `{ "name": "..." }`      |
 | PATCH  | `/api/chat/projects/:id`   | Rename a project                           |
@@ -91,12 +95,13 @@ Full request/response examples and error codes: [docs/API.md](docs/API.md)
 mysql -u root -p < backend/db/schema.sql
 ```
 
-**Upgrading an older database?** Run each migration once, in order. Nothing is deleted: `001` moves existing messages into a chat called "Earlier conversation", `002` adds the table for attached files, and `003` adds projects.
+**Upgrading an older database?** Run each migration once, in order. Nothing is deleted: `001` moves existing messages into a chat called "Earlier conversation", `002` adds the table for attached files, `003` adds projects, and `004` remembers which app a chat uses.
 
 ```bash
 mysql -u root -p < backend/db/migrations/001_add_chats.sql
 mysql -u root -p < backend/db/migrations/002_add_attachments.sql
 mysql -u root -p < backend/db/migrations/003_add_projects.sql
+mysql -u root -p < backend/db/migrations/004_add_chat_app.sql
 ```
 
 In Git Bash, put `winpty` in front of `mysql` if the password prompt does not appear.

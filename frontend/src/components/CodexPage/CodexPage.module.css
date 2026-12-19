@@ -1,0 +1,119 @@
+/* Takes the place of the messages and the input box */
+.page {
+  flex: 1;
+  overflow-y: auto;
+  padding: 32px 24px;
+}
+
+.inner {
+  max-width: 900px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.heading {
+  font-size: 28px;
+  font-weight: 600;
+}
+
+.intro {
+  margin-bottom: 10px;
+  font-size: 15px;
+  color: var(--text-secondary);
+}
+
+/* Dark box like a code editor */
+.editor {
+  background-color: #0d0d0d;
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  background-color: #1b1b1b;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.select {
+  padding: 4px 8px;
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 13px;
+}
+
+.counter {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.code {
+  display: block;
+  width: 100%;
+  min-height: 280px;
+  padding: 16px;
+  background: none;
+  border: none;
+  outline: none;
+  resize: vertical;
+  color: #d4d4d4;
+  font-family: ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace;
+  font-size: 14px;
+  line-height: 1.5;
+  tab-size: 2;
+}
+
+.note {
+  padding: 12px 16px;
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  outline: none;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 14px;
+}
+
+.note::placeholder,
+.code::placeholder {
+  color: #8e8e8e;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.action {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  background-color: var(--text-primary);
+  color: #171717;
+  border: none;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.action:hover:not(:disabled) {
+  background-color: #fff;
+}
+
+.action:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}

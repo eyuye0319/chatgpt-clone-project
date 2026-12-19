@@ -64,11 +64,6 @@
   color: var(--text-secondary);
 }
 
-.chatItem {
-  padding: 8px 12px;
-  flex-shrink: 0;
-}
-
 /* While an answer is loading, chats cannot be switched */
 .busy .recents,
 .busy .nav,
@@ -77,15 +72,9 @@
   cursor: wait;
 }
 
-.busy .item {
+.busy .item,
+.busy .recents a {
   cursor: wait;
-}
-
-/* Long titles end with "..." instead of wrapping */
-.chatTitle {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .item {
@@ -107,6 +96,14 @@
 
 .active {
   background-color: var(--bg-hover);
+}
+
+/* Items for ChatGPT features this project does not have */
+.unavailable,
+.unavailable:hover {
+  opacity: 0.45;
+  cursor: not-allowed;
+  background-color: transparent;
 }
 
 .footer {

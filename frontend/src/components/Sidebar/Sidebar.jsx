@@ -9,17 +9,30 @@ import {
   PanelLeftClose,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import ChatItem from '../ChatItem/ChatItem';
+import ConfirmDialog from '../ConfirmDialog/ConfirmDialog';
 import SearchChats from '../SearchChats/SearchChats';
 import styles from './Sidebar.module.css';
+
+const UNAVAILABLE_ITEMS = [
+  { label: 'Images', icon: <ImageIcon size={18} /> },
+  { label: 'Apps', icon: <LayoutGrid size={18} /> },
+  { label: 'Deep research', icon: <Microscope size={18} /> },
+  { label: 'Codex', icon: <Code2 size={18} /> },
+  { label: 'Projects', icon: <FolderKanban size={18} /> },
+];
 
 export default function Sidebar({
   chats,
   activeChatId,
   onSelectChat,
   onNewChat,
+  onRenameChat,
+  onDeleteChat,
   isBusy,
 }) {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [chatToDelete, setChatToDelete] = useState(null); // asks "Delete chat?"
 
   // Chats cannot be switched while an answer is loading, so search waits too
   const openSearch = () => {
@@ -79,46 +92,33 @@ export default function Sidebar({
           <Search size={18} />
           <span>Search chats</span>
         </a>
-        <a href='#' className={styles.item}>
-          <ImageIcon size={18} />
-          <span>Images</span>
-        </a>
-        <a href='#' className={styles.item}>
-          <LayoutGrid size={18} />
-          <span>Apps</span>
-        </a>
-        <a href='#' className={styles.item}>
-          <Microscope size={18} />
-          <span>Deep research</span>
-        </a>
-        <a href='#' className={styles.item}>
-          <Code2 size={18} />
-          <span>Codex</span>
-        </a>
-        <a href='#' className={styles.item}>
-          <FolderKanban size={18} />
-          <span>Projects</span>
-        </a>
+        {/* ChatGPT features this project does not have: shown, but clearly unavailable */}
+        {UNAVAILABLE_ITEMS.map(({ label, icon }) => (
+          <span
+            key={label}
+            className={`${styles.item} ${styles.unavailable}`}
+            title='Not available in this project'
+            aria-disabled='true'
+          >
+            {icon}
+            <span>{label}</span>
+          </span>
+        ))}
       </nav>
 
       {chats.length > 0 && (
         <div className={styles.recents}>
           <p className={styles.recentsTitle}>Recents</p>
           {chats.map(chat => (
-            <a
+            <ChatItem
               key={chat.id}
-              href='#'
-              title={chat.title}
-              className={`${styles.item} ${styles.chatItem} ${
-                chat.id === activeChatId ? styles.active : ''
-              }`}
-              onClick={e => {
-                e.preventDefault(); // stop the browser from jumping to "#"
-                onSelectChat(chat.id);
-              }}
-            >
-              <span className={styles.chatTitle}>{chat.title}</span>
-            </a>
+              chat={chat}
+              isActive={chat.id === activeChatId}
+              isBusy={isBusy}
+              onSelect={onSelectChat}
+              onRename={onRenameChat}
+              onDelete={setChatToDelete}
+            />
           ))}
         </div>
       )}
@@ -129,6 +129,19 @@ export default function Sidebar({
           onSelectChat={onSelectChat}
           onNewChat={onNewChat}
           onClose={() => setIsSearchOpen(false)}
+        />
+      )}
+
+      {chatToDelete && (
+        <ConfirmDialog
+          title='Delete chat?'
+          message={`This will delete "${chatToDelete.title}" with all its messages and files.`}
+          confirmLabel='Delete'
+          onCancel={() => setChatToDelete(null)}
+          onConfirm={() => {
+            onDeleteChat(chatToDelete.id);
+            setChatToDelete(null);
+          }}
         />
       )}
     </aside>

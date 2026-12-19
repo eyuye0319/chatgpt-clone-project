@@ -5,6 +5,14 @@ const { generateAnswer } = require("../services/geminiService");
 const MAX_QUESTION_LENGTH = 4000; // protect against huge requests
 const HISTORY_LIMIT = 10; // how many previous messages to send as context
 
+// chatId arrives as text ("5") in a URL or as a number in JSON.
+// Returns the number, null when it was not sent, or NaN when it is invalid.
+const parseChatId = (value) => {
+  if (value === undefined || value === null || value === "") return null;
+  const id = Number(value);
+  return Number.isInteger(id) && id > 0 ? id : NaN;
+};
+
 // Load the most recent messages, oldest first, starting with a user message
 const getRecentHistory = async () => {
   const history = await Conversation.findRecent(HISTORY_LIMIT);
@@ -28,10 +36,25 @@ const getChats = async (req, res) => {
   });
 };
 
-// GET /api/chat/conversations
-// Returns all saved messages, oldest first, so the chat reads top to bottom
+// GET /api/chat/conversations?chatId=5
+// Returns the messages of one chat (or all messages without chatId),
+// oldest first, so the chat reads top to bottom
 const getConversations = async (req, res) => {
-  const conversations = await Conversation.findAll();
+  const chatId = parseChatId(req.query.chatId);
+
+  if (Number.isNaN(chatId)) {
+    return res
+      .status(400)
+      .json({ success: false, message: "chatId must be a positive number." });
+  }
+
+  if (chatId && !(await Chat.findById(chatId))) {
+    return res.status(404).json({ success: false, message: "Chat not found." });
+  }
+
+  const conversations = chatId
+    ? await Conversation.findByChat(chatId)
+    : await Conversation.findAll();
 
   res.status(200).json({
     success: true,

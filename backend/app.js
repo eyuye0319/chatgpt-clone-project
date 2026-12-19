@@ -13,7 +13,13 @@ const app = express();
 const PORT = process.env.PORT || 3777;
 
 // 4. Middleware (runs on every request, in this order)
-app.use(cors()); // allow the React app to call this server
+// Allow the React app to call this server. Online, CORS_ORIGIN lists the
+// allowed frontend addresses (comma separated); locally every origin is allowed.
+const allowedOrigins = (process.env.CORS_ORIGIN || "")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+app.use(cors(allowedOrigins.length ? { origin: allowedOrigins } : {}));
 // read JSON request bodies into req.body (25 MB: room for attached files as base64)
 app.use(express.json({ limit: "25mb" }));
 

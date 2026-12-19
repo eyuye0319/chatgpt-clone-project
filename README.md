@@ -59,6 +59,7 @@ chatgpt-clone/
 ├── backend/
 │   ├── app.js                         # Server entry point
 │   ├── config/db.js                   # MySQL connection pool
+│   ├── config/dbOptions.js            # DB settings from .env (incl. SSL)
 │   ├── routes/chatRoutes.js           # /api/chat routes
 │   ├── controllers/chatController.js  # Request handling and validation
 │   ├── controllers/projectController.js # Projects: create, rename, delete
@@ -75,10 +76,12 @@ chatgpt-clone/
 │   ├── db/clear-conversations.sql     # Deletes all chats, messages and projects
 │   ├── postman/                       # Postman collection with tests
 │   ├── scripts/test-api.sh            # Automated smoke tests
+│   ├── scripts/setup-db.js            # npm run db:setup: creates the tables
 │   └── .env.example                   # Template for environment variables
-├── docs/                              # API, AI integration and testing docs
+├── docs/                              # API, AI integration, testing and deploy docs
 └── frontend/                          # React app (provided by Evangadi)
-    └── src/api/chatApi.js             # All HTTP calls to the backend
+    ├── src/api/chatApi.js             # All HTTP calls to the backend
+    └── vercel.json                    # Vercel: send every path to the React app
 ```
 
 ## API endpoints
@@ -154,6 +157,10 @@ npm run test:api
 ```
 
 See [docs/TESTING.md](docs/TESTING.md) for the Postman collection and full test cases.
+
+## Deployment
+
+Database on TiDB Cloud, backend on Render, frontend on Vercel, all on free plans. Step by step: [docs/DEPLOY.md](docs/DEPLOY.md)
 
 ## Progress
 

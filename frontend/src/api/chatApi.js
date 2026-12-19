@@ -2,7 +2,10 @@
 // Components call these functions instead of using axios directly.
 import axios from 'axios';
 
-const API_BASE_URL = 'http://localhost:3777/api';
+// Online (Vercel) the backend address comes from VITE_API_URL;
+// on your computer it falls back to the local backend.
+const API_BASE_URL =
+  import.meta.env.VITE_API_URL || 'http://localhost:3777/api';
 
 // GET /api/chat/chats → array of chats, most recently used first
 export const getChats = async () => {

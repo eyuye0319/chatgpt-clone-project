@@ -1,5 +1,11 @@
 import { useState, useEffect, useRef } from 'react';
-import { getChats, getConversations, sendQuestion } from './api/chatApi';
+import {
+  deleteChat,
+  getChats,
+  getConversations,
+  renameChat,
+  sendQuestion,
+} from './api/chatApi';
 import Sidebar from './components/Sidebar/Sidebar';
 import ChatHeader from './components/ChatHeader/ChatHeader';
 import MessageList from './components/MessageList/MessageList';
@@ -74,6 +80,37 @@ function App() {
     latestChatRef.current = null;
     setActiveChatId(null);
     setConversations([]);
+  };
+
+  // "..." menu → Rename: save the new title, then show it in the list
+  const handleRenameChat = async (chatId, title) => {
+    try {
+      const saved = await renameChat(chatId, title);
+      setChats(prev =>
+        prev.map(chat => (chat.id === chatId ? { ...chat, title: saved.title } : chat)),
+      );
+    } catch (error) {
+      console.error('Error renaming chat:', error);
+      alert(error.response?.data?.message || 'Could not rename the chat.');
+    }
+  };
+
+  // "..." menu → Delete (after "Delete chat?" was confirmed)
+  const handleDeleteChat = async chatId => {
+    if (isLoading) return; // the answer being written may belong to this chat
+    try {
+      await deleteChat(chatId);
+      setChats(prev => prev.filter(chat => chat.id !== chatId));
+      // The open chat was deleted: show an empty new chat instead
+      if (chatId === activeChatId) {
+        latestChatRef.current = null;
+        setActiveChatId(null);
+        setConversations([]);
+      }
+    } catch (error) {
+      console.error('Error deleting chat:', error);
+      alert(error.response?.data?.message || 'Could not delete the chat.');
+    }
   };
 
   useEffect(() => {
@@ -152,6 +189,8 @@ function App() {
         activeChatId={activeChatId}
         onSelectChat={handleSelectChat}
         onNewChat={handleNewChat}
+        onRenameChat={handleRenameChat}
+        onDeleteChat={handleDeleteChat}
         isBusy={isLoading}
       />
 

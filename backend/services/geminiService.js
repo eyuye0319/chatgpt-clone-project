@@ -97,6 +97,24 @@ const askModel = async (model, contents, { thinking, deepResearch, app }) => {
   return answer;
 };
 
+// The models the user can pick in the header. Both come from .env;
+// "flash" is the normal one, "lite" is faster and lighter.
+const getModelChoices = () =>
+  [
+    {
+      id: "flash",
+      name: "Gemini Flash",
+      description: "Great for most questions",
+      model: process.env.GEMINI_MODEL,
+    },
+    {
+      id: "lite",
+      name: "Gemini Flash-Lite",
+      description: "Fastest answers",
+      model: process.env.GEMINI_FALLBACK_MODEL,
+    },
+  ].filter((choice) => choice.model); // hide a choice whose model is not set
+
 /**
  * Sends the conversation history + new question to Gemini.
  * Tries the main model first; if it is busy, tries the fallback model once.
@@ -107,12 +125,19 @@ const askModel = async (model, contents, { thinking, deepResearch, app }) => {
  * @param {boolean} [options.thinking] - reason longer before answering
  * @param {boolean} [options.deepResearch] - write a long, structured report
  * @param {{name: string, instruction: string}} [options.app] - app whose rules to add
+ * @param {string} [options.modelChoice] - "flash" (default) or "lite", from the header
  * @returns {Promise<string>} the AI's answer text
  */
 const generateAnswer = async (
   history,
   question,
-  { files = [], thinking = false, deepResearch = false, app = null } = {}
+  {
+    files = [],
+    thinking = false,
+    deepResearch = false,
+    app = null,
+    modelChoice = "flash",
+  } = {}
 ) => {
   // Convert our messages into Gemini's format ("assistant" → "model")
   const contents = history.map((message) => ({
@@ -131,8 +156,11 @@ const generateAnswer = async (
     ],
   });
 
-  const mainModel = process.env.GEMINI_MODEL;
-  const fallbackModel = process.env.GEMINI_FALLBACK_MODEL;
+  // The chosen model goes first; the other one is the fallback when it is busy
+  const flash = process.env.GEMINI_MODEL;
+  const lite = process.env.GEMINI_FALLBACK_MODEL;
+  const [mainModel, fallbackModel] =
+    modelChoice === "lite" && lite ? [lite, flash] : [flash, lite];
 
   try {
     return await askModel(mainModel, contents, { thinking, deepResearch, app });
@@ -146,4 +174,4 @@ const generateAnswer = async (
   }
 };
 
-module.exports = { generateAnswer };
+module.exports = { generateAnswer, getModelChoices };

@@ -50,26 +50,33 @@ A chat's `title` is its first question, shortened to 50 characters. `updated_at`
 
 ## PATCH `/chat/chats/:id`
 
-Renames a chat (sidebar **"..." → Rename**). The chat keeps its place in Recents: `updated_at` does not change.
+Renames a chat and/or moves it into or out of a project (sidebar **"..." → Rename** and **"..." → Move to project**). The chat keeps its place in Recents: `updated_at` does not change.
 
 ### Request body
 
+Send `title`, `projectId`, or both:
+
 ```json
 { "title": "Docker basics" }
+{ "projectId": 3 }
+{ "projectId": null }
 ```
 
-`title` is required, must be text, and is at most 100 characters. Extra spaces and line breaks are collapsed into single spaces.
+| Field       | Rules |
+| ----------- | ----- |
+| `title`     | Text, at most 100 characters. Extra spaces and line breaks are collapsed into single spaces. |
+| `projectId` | A project id moves the chat into that project; `null` takes it out (back to Recents). |
 
 ### Response `200 OK`
 
 ```json
 {
   "success": true,
-  "data": { "chat": { "id": 5, "title": "Docker basics" } }
+  "data": { "chat": { "id": 5, "title": "Docker basics", "project_id": 3 } }
 }
 ```
 
-Errors: `400` for an invalid id or title, `404` when the chat does not exist.
+Errors: `400` for an invalid id, title or projectId, or when neither field is sent; `404` when the chat or the project does not exist.
 
 ---
 
@@ -147,6 +154,8 @@ Sends a question to the AI, saves the question and the answer, and returns both.
 | `chatId`   | number | Optional. Adds the question to this chat. Without it (or `null`), a **new chat** is created, titled after the question. |
 | `attachments` | array | Optional, up to 3 files: `[{ "name": "error.png", "mimeType": "image/png", "data": "<base64>" }]`. PNG, JPEG, WebP or PDF, max 5 MB each. |
 | `thinking` | boolean | Optional. `true` makes the model think longer before answering ("Thinking" in the + menu). |
+| `deepResearch` | boolean | Optional. `true` asks for a long, structured research report ("Deep research" in the sidebar or the + menu). Always thinks; no web search. |
+| `projectId` | number | Optional. Only used when a new chat is created (no `chatId`): the chat is created inside this project. `404` if the project does not exist. |
 
 Only the history of the same chat is sent to Gemini as context, so separate chats do not mix. Files are sent to Gemini with the question they belong to, and saved in MySQL. In the response and in GET, each user message has an `attachments` list of `{ id, name, mimeType }` (no file bytes).
 
@@ -209,6 +218,43 @@ Lists every **image** attached in any chat (PDFs are left out), newest first, at
   }
 }
 ```
+
+---
+
+## Projects
+
+Projects are folders that group chats (sidebar **Projects**). Chats inside a project are listed on the project's page instead of in Recents.
+
+### GET `/chat/projects`
+
+All projects, newest first, with their number of chats.
+
+```json
+{
+  "success": true,
+  "data": {
+    "projects": [
+      { "id": 3, "name": "Final year project", "created_at": "2026-12-19T16:41:28.000Z", "chat_count": 2 }
+    ]
+  }
+}
+```
+
+### POST `/chat/projects` → `201 Created`
+
+Body: `{ "name": "Final year project" }`. The name is required, is text, and is at most 100 characters. Returns `{ "project": { "id", "name", "chat_count": 0 } }`.
+
+### PATCH `/chat/projects/:id`
+
+Renames a project. Body: `{ "name": "New name" }`. Returns `{ "project": { "id", "name" } }`.
+
+### DELETE `/chat/projects/:id`
+
+Deletes the project **but keeps its chats**: they move back to Recents (in one database transaction). Returns `{ "success": true, "message": "Project deleted. Its chats were moved back to Recents." }`.
+
+Errors for all project routes: `400` for an invalid id or name, `404` when the project does not exist.
+
+To start a chat inside a project, send `projectId` with the first question (see `POST /chat/conversations`). To move an existing chat, use `PATCH /chat/chats/:id` with `projectId`.
 
 ---
 

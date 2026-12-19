@@ -67,6 +67,10 @@ Gemini reads the image or PDF together with the text. The system instruction als
 
 The model then reasons longer before answering (better for tricky questions, but slower), so the timeout is raised from 45 to 90 seconds.
 
+**Deep research.** Chosen in the sidebar or the + menu, for one question. It adds a second block of rules to the system instruction that asks for a structured Markdown report: a summary, sections (background, how it works, a comparison table, code examples, best practices, common mistakes) and recommendations. Thinking is always on, and the timeout is 150 seconds.
+
+ChatGPT's Deep research searches the web, but Google Search grounding is not in the Gemini free tier. So the rules tell the model to use only its own knowledge, **never to invent sources, links or statistics**, and to end with: *"This report is based on the AI model's knowledge, without web search. Check the official documentation for recent changes."* The topic rules still apply: an off-topic research question gets the normal rejection.
+
 **Not available on the free tier.** Testing the API key showed that image generation (`limit: 0`) and Google Search grounding (429) are not included in the free tier, so these menu items are shown disabled instead of pretending to work.
 
 ## Model selection and fallback

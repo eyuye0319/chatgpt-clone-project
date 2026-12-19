@@ -14,10 +14,14 @@ The React frontend was provided by Evangadi Education. This project adds the bac
 - **Multiple chats:** "New chat" starts a fresh conversation, and the sidebar's **Recents** list reopens earlier chats. Each chat is titled after its first question.
 - **Search chats** (sidebar or **Ctrl+K**): finds chats by title or by words in their messages.
 - **Images:** a gallery of every image attached in your chats; click one to open its chat.
+- **Projects:** folders for chats. Create a project, start a chat inside it, or move chats in and out with **"..." → Move to project**. Deleting a project keeps its chats.
+- **Deep research** (sidebar or + menu): the next answer is a long, structured report with a summary, comparison table, examples and recommendations. It uses the AI's own knowledge, because web search is not in the Gemini free tier.
+- Tables in answers are shown as real tables.
 - **Rename and delete chats** from the **"..."** menu next to each chat, like ChatGPT. Deleting asks first and also removes the chat's messages and files.
 - **"+" menu like ChatGPT:**
   - **Add photos & files:** attach up to 3 images (PNG, JPEG, WebP) or PDFs, for example a screenshot of an error, and ask about them.
   - **Thinking:** the model thinks longer before answering, for harder questions.
+  - **Deep research:** a long, structured report (see above).
   - *Create image* and *Web search* are shown disabled: they are not included in the Gemini free tier.
 
   ![The + menu with Add photos & files, Thinking, and the disabled Create image and Web search items](docs/screenshots/plus-menu.png)
@@ -43,15 +47,17 @@ chatgpt-clone/
 │   ├── config/db.js                   # MySQL connection pool
 │   ├── routes/chatRoutes.js           # /api/chat routes
 │   ├── controllers/chatController.js  # Request handling and validation
+│   ├── controllers/projectController.js # Projects: create, rename, delete
 │   ├── models/chatModel.js            # SQL for the chats table
 │   ├── models/attachmentModel.js      # SQL for attached files
+│   ├── models/projectModel.js         # SQL for the projects table
 │   ├── utils/attachments.js           # Checks attached files
 │   ├── models/conversationModel.js    # SQL for the messages table
 │   ├── services/geminiService.js      # Gemini API calls + system instruction
 │   ├── middleware/errorHandler.js     # 404 and error responses
 │   ├── db/schema.sql                  # Database and table definitions
 │   ├── db/migrations/                 # Upgrades for existing databases
-│   ├── db/clear-conversations.sql     # Deletes all chats and messages
+│   ├── db/clear-conversations.sql     # Deletes all chats, messages and projects
 │   ├── postman/                       # Postman collection with tests
 │   ├── scripts/test-api.sh            # Automated smoke tests
 │   └── .env.example                   # Template for environment variables
@@ -65,9 +71,13 @@ chatgpt-clone/
 | Method | Endpoint                   | Description                                |
 | ------ | -------------------------- | ------------------------------------------ |
 | GET    | `/api/chat/chats?search=docker` | List chats, most recent first (`search` is optional) |
-| PATCH  | `/api/chat/chats/:id`      | Rename a chat: `{ "title": "..." }`       |
+| PATCH  | `/api/chat/chats/:id`      | Rename and/or move a chat: `{ "title": "...", "projectId": 3 }` |
 | DELETE | `/api/chat/chats/:id`      | Delete a chat with its messages and files  |
 | GET    | `/api/chat/images`         | List attached images for the gallery       |
+| GET    | `/api/chat/projects`       | List projects                              |
+| POST   | `/api/chat/projects`       | Create a project: `{ "name": "..." }`      |
+| PATCH  | `/api/chat/projects/:id`   | Rename a project                           |
+| DELETE | `/api/chat/projects/:id`   | Delete a project (its chats are kept)      |
 | GET    | `/api/chat/conversations?chatId=2` | Get the messages of one chat       |
 | POST   | `/api/chat/conversations`  | Send `{ "question": "...", "chatId": 2 }`, get AI reply (no `chatId` = new chat) |
 
@@ -81,11 +91,12 @@ Full request/response examples and error codes: [docs/API.md](docs/API.md)
 mysql -u root -p < backend/db/schema.sql
 ```
 
-**Upgrading an older database?** Run each migration once, in order. Nothing is deleted: `001` moves existing messages into a chat called "Earlier conversation", and `002` adds the table for attached files.
+**Upgrading an older database?** Run each migration once, in order. Nothing is deleted: `001` moves existing messages into a chat called "Earlier conversation", `002` adds the table for attached files, and `003` adds projects.
 
 ```bash
 mysql -u root -p < backend/db/migrations/001_add_chats.sql
 mysql -u root -p < backend/db/migrations/002_add_attachments.sql
+mysql -u root -p < backend/db/migrations/003_add_projects.sql
 ```
 
 In Git Bash, put `winpty` in front of `mysql` if the password prompt does not appear.

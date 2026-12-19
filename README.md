@@ -12,6 +12,7 @@ The React frontend was provided by Evangadi Education. This project adds the bac
 - Off-topic questions get a polite rejection.
 - Follow-up questions understand earlier messages in the same chat.
 - **Multiple chats:** "New chat" starts a fresh conversation, and the sidebar's **Recents** list reopens earlier chats. Each chat is titled after its first question.
+- **Search chats** (sidebar or **Ctrl+K**): finds chats by title or by words in their messages.
 - **"+" menu like ChatGPT:**
   - **Add photos & files:** attach up to 3 images (PNG, JPEG, WebP) or PDFs, for example a screenshot of an error, and ask about them.
   - **Thinking:** the model thinks longer before answering, for harder questions.

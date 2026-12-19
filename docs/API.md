@@ -10,6 +10,16 @@ All responses are JSON and include a `success` field. Errors also include a `mes
 
 Returns all chats, most recently used first. The sidebar shows them under **Recents**.
 
+### Query parameters
+
+| Name     | Required | Rules |
+| -------- | -------- | ----- |
+| `search` | No       | Text, at most 100 characters. Returns only chats whose title **or any message** contains it (case-insensitive). Empty or spaces only → all chats. Used by **Search chats** (Ctrl+K). |
+
+Example: `GET /chat/chats?search=docker`. `%` and `_` are searched as normal characters, and the text is passed to MySQL as a parameter, never pasted into the SQL. At most 50 results.
+
+Errors: `400` when `search` is given more than once (`?search=a&search=b`) or is longer than 100 characters.
+
 ### Response `200 OK`
 
 ```json

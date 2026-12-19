@@ -4,6 +4,8 @@ const express = require("express");
 const {
   deleteChat,
   getApps,
+  getModels,
+  regenerateAnswer,
   getImages,
   getAttachment,
   getChats,
@@ -25,9 +27,11 @@ const router = express.Router();
 router.get("/chats", getChats);
 router.patch("/chats/:id", updateChat); // rename and/or move to a project
 router.delete("/chats/:id", deleteChat);
+router.post("/chats/:id/regenerate", regenerateAnswer);
 router.get("/attachments/:id", getAttachment);
 router.get("/images", getImages);
 router.get("/apps", getApps);
+router.get("/models", getModels);
 router.get("/projects", getProjects);
 router.post("/projects", createProject);
 router.patch("/projects/:id", renameProject);

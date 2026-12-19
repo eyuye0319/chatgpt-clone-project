@@ -2,7 +2,7 @@ const Conversation = require("../models/conversationModel");
 const Chat = require("../models/chatModel");
 const Project = require("../models/projectModel");
 const Attachment = require("../models/attachmentModel");
-const { generateAnswer } = require("../services/geminiService");
+const { generateAnswer, getModelChoices } = require("../services/geminiService");
 const { parseAttachments } = require("../utils/attachments");
 const { findApp, listApps } = require("../services/apps");
 
@@ -17,6 +17,25 @@ const parseChatId = (value) => {
   if (value === undefined || value === null || value === "") return null;
   const id = Number(value);
   return Number.isInteger(id) && id > 0 ? id : NaN;
+};
+
+// "model" from the header picker: "flash" (default) or "lite".
+// Returns the choice id, or null when the value is not allowed.
+const parseModelChoice = (value) => {
+  if (value === undefined || value === null) return "flash";
+  return getModelChoices().some((choice) => choice.id === value) ? value : null;
+};
+
+// Log the real reason for the developer, send a safe message to the user
+const sendAiError = (res, error) => {
+  console.error(
+    "Gemini API error:",
+    error.response?.data?.error?.message || error.message
+  );
+  return res.status(502).json({
+    success: false,
+    message: "The AI service is not available right now. Please try again.",
+  });
 };
 
 // Load the most recent messages of a chat, oldest first, starting with a user message
@@ -187,6 +206,12 @@ const createConversation = async (req, res) => {
     return res.status(400).json({ success: false, message: "Unknown app." });
   }
 
+  const modelChoice = parseModelChoice(req.body.model);
+
+  if (!modelChoice) {
+    return res.status(400).json({ success: false, message: "Unknown model." });
+  }
+
   const existingChat = chatId ? await Chat.findById(chatId) : null;
 
   if (chatId && !existingChat) {
@@ -207,17 +232,10 @@ const createConversation = async (req, res) => {
       thinking,
       deepResearch,
       app,
+      modelChoice,
     });
   } catch (error) {
-    // Log the real reason for the developer, send a safe message to the user
-    console.error(
-      "Gemini API error:",
-      error.response?.data?.error?.message || error.message
-    );
-    return res.status(502).json({
-      success: false,
-      message: "The AI service is not available right now. Please try again.",
-    });
+    return sendAiError(res, error);
   }
 
   // ---- 4. Save both messages (only after Gemini succeeded) ----
@@ -414,6 +432,89 @@ const getImages = async (req, res) => {
   });
 };
 
+// POST /api/chat/chats/:id/regenerate   body (optional): { "model": "lite" }
+// Asks the AI again for the LAST answer of a chat and replaces it ("Regenerate").
+// The same question, its files, the chat's app and the earlier history are used.
+const regenerateAnswer = async (req, res) => {
+  const id = parseChatId(req.params.id);
+
+  if (!id) {
+    return res.status(400).json({
+      success: false,
+      message: "Chat id must be a positive whole number.",
+    });
+  }
+
+  const modelChoice = parseModelChoice(req.body?.model);
+
+  if (!modelChoice) {
+    return res.status(400).json({ success: false, message: "Unknown model." });
+  }
+
+  const chat = await Chat.findById(id);
+
+  if (!chat) {
+    return res.status(404).json({ success: false, message: "Chat not found." });
+  }
+
+  // The last answer, and the question just before it
+  const messages = await Conversation.findByChat(id);
+  const answerIndex = messages.findLastIndex((m) => m.role === "assistant");
+  const questionIndex = messages.findLastIndex(
+    (m, index) => m.role === "user" && index < answerIndex
+  );
+
+  if (answerIndex === -1 || questionIndex === -1) {
+    return res
+      .status(400)
+      .json({ success: false, message: "There is no answer to regenerate." });
+  }
+
+  const question = messages[questionIndex];
+
+  // Same context as the first time: the messages before the question
+  const history = messages
+    .slice(0, questionIndex)
+    .slice(-HISTORY_LIMIT)
+    .map(({ role, content }) => ({ role, content }));
+  while (history.length > 0 && history[0].role !== "user") {
+    history.shift();
+  }
+
+  const files = await Attachment.findFilesByConversationId(question.id);
+
+  let answer;
+  try {
+    answer = await generateAnswer(history, question.content, {
+      files,
+      app: findApp(chat.app_id) || null,
+      modelChoice,
+    });
+  } catch (error) {
+    return sendAiError(res, error);
+  }
+
+  const answerId = messages[answerIndex].id;
+  await Conversation.updateContent(answerId, answer);
+
+  res.status(200).json({
+    success: true,
+    data: {
+      assistantConversation: { id: answerId, role: "assistant", content: answer },
+    },
+  });
+};
+
+// GET /api/chat/models
+// The models for the header picker. The model names are not secret,
+// they are shown so users know which Gemini model answers.
+const getModels = (req, res) => {
+  res.status(200).json({
+    success: true,
+    data: { models: getModelChoices() },
+  });
+};
+
 // GET /api/chat/apps
 // The ready-made helpers for the "Apps" page (without their AI rules)
 const getApps = (req, res) => {
@@ -426,6 +527,8 @@ const getApps = (req, res) => {
 module.exports = {
   deleteChat,
   getApps,
+  getModels,
+  regenerateAnswer,
   getImages,
   getAttachment,
   getChats,

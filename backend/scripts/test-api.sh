@@ -185,6 +185,16 @@ check "Regenerate in unknown chat" 404 \
 check "Regenerate with invalid id" 400 \
   -X POST "$BASE_URL/api/chat/chats/abc/regenerate"
 
+check "Stream with empty question" 400 \
+  -X POST "$BASE_URL/api/chat/conversations/stream" \
+  -H "Content-Type: application/json" \
+  -d '{"question":""}'
+
+check_body "Stream sends the answer and a done event" '"type":"done"' \
+  -X POST "$BASE_URL/api/chat/conversations/stream" \
+  -H "Content-Type: application/json" \
+  -d '{"question":"Say hello in one short sentence."}'
+
 check "GET unknown attachment" 404 \
   "$BASE_URL/api/chat/attachments/999999"
 

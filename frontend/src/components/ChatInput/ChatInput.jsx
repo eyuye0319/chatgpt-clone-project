@@ -3,6 +3,7 @@ import {
   Plus,
   Mic,
   MicOff,
+  Square,
   ArrowUp,
   Brain,
   Microscope,
@@ -47,6 +48,7 @@ export default function ChatInput({
   placeholder = 'Ask anything',
   appName,
   onClearApp,
+  onStop, // while an answer is being written: the Stop button cancels it
 }) {
   const [input, setInput] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
@@ -304,15 +306,21 @@ export default function ChatInput({
             {isListening ? <MicOff size={20} /> : <Mic size={20} />}
           </button>
 
-          {input.trim() && (
+          {isLoading && onStop ? (
             <button
-              type='submit'
+              type='button'
               className={styles.submitBtn}
-              disabled={isLoading}
-              title='Send'
+              title='Stop'
+              onClick={onStop}
             >
-              <ArrowUp size={18} />
+              <Square size={12} fill='currentColor' />
             </button>
+          ) : (
+            input.trim() && (
+              <button type='submit' className={styles.submitBtn} title='Send'>
+                <ArrowUp size={18} />
+              </button>
+            )
           )}
         </div>
       </form>

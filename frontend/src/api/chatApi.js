@@ -10,6 +10,14 @@ export const getChats = async () => {
   return response.data.data.chats;
 };
 
+// GET /api/chat/chats?search=docker → chats whose title or messages contain the text
+export const searchChats = async text => {
+  const response = await axios.get(`${API_BASE_URL}/chat/chats`, {
+    params: { search: text },
+  });
+  return response.data.data.chats;
+};
+
 // GET /api/chat/conversations?chatId=5 → messages of one chat
 export const getConversations = async chatId => {
   const response = await axios.get(`${API_BASE_URL}/chat/conversations`, {

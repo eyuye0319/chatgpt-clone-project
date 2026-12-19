@@ -42,9 +42,10 @@ const sendAiError = (res, error) => {
   });
 };
 
-// Load the most recent messages of a chat, oldest first, starting with a user message
-const getRecentHistory = async (chatId) => {
-  const history = await Conversation.findRecent(HISTORY_LIMIT, chatId);
+// Load the most recent messages of a chat, oldest first, starting with a user message.
+// beforeId (optional): only the messages before that one (Edit)
+const getRecentHistory = async (chatId, beforeId = null) => {
+  const history = await Conversation.findRecent(HISTORY_LIMIT, chatId, beforeId);
 
   // Gemini expects the conversation to start with a user message
   while (history.length > 0 && history[0].role !== "user") {
@@ -143,7 +144,7 @@ const parseQuestionRequest = async (body = {}) => {
   if (Number.isNaN(chatId)) return fail(400, "chatId must be a positive number.");
 
   // attachments and thinking are optional (from the "+" menu)
-  const { files, error: attachmentError } = parseAttachments(body.attachments);
+  let { files, error: attachmentError } = parseAttachments(body.attachments);
   if (attachmentError) return fail(400, attachmentError);
 
   const thinking = body.thinking ?? false;
@@ -178,8 +179,29 @@ const parseQuestionRequest = async (body = {}) => {
   const existingChat = chatId ? await Chat.findById(chatId) : null;
   if (chatId && !existingChat) return fail(404, "Chat not found.");
 
-  // This chat's recent history (a new chat has none)
-  const history = existingChat ? await getRecentHistory(existingChat.id) : [];
+  // editMessageId (optional): "Edit" on a question already sent. The new
+  // question replaces that one and everything after it in the same chat.
+  const editMessageId = parseChatId(body.editMessageId);
+  if (Number.isNaN(editMessageId)) {
+    return fail(400, "editMessageId must be a positive number.");
+  }
+  if (editMessageId) {
+    if (!existingChat) return fail(400, "editMessageId needs a chatId.");
+    const edited = await Conversation.findById(editMessageId);
+    if (!edited || edited.chat_id !== existingChat.id || edited.role !== "user") {
+      return fail(404, "Message not found.");
+    }
+    // The edited question keeps its files unless new ones are sent
+    if (files.length === 0) {
+      files = await Attachment.findFilesByConversationId(editMessageId);
+    }
+  }
+
+  // This chat's recent history (a new chat has none). For an edit: only the
+  // messages before the edited question, as if the later ones never happened.
+  const history = existingChat
+    ? await getRecentHistory(existingChat.id, editMessageId)
+    : [];
 
   // A chat keeps the app it was started with, so follow-up questions use it too
   const app = findApp(existingChat ? existingChat.app_id : appId) || null;
@@ -191,6 +213,7 @@ const parseQuestionRequest = async (body = {}) => {
       history,
       files,
       projectId: projectId || null,
+      editMessageId,
       aiOptions: { files, thinking, deepResearch, app, modelChoice },
     },
   };
@@ -221,6 +244,15 @@ const saveQuestion = async ({ question, existingChat, files, projectId, aiOption
   return { chat, userConversation };
 };
 
+// Edit: once the new question has its answer, remove the edited question and
+// everything after it (up to the new question). Done last, so a failed AI
+// call leaves the chat as it was.
+const removeEditedMessages = async (values, chatId, newQuestionId) => {
+  if (values.editMessageId) {
+    await Conversation.removeRange(chatId, values.editMessageId, newQuestionId);
+  }
+};
+
 // POST /api/chat/conversations
 // Asks the AI and returns the whole answer at once.
 const createConversation = async (req, res) => {
@@ -247,6 +279,7 @@ const createConversation = async (req, res) => {
     answer,
     chat.id
   );
+  await removeEditedMessages(values, chat.id, userConversation.id);
 
   // ---- 4. Return the chat and both saved messages ----
   res.status(201).json({
@@ -308,6 +341,7 @@ const createConversationStream = async (req, res) => {
       answer,
       chat.id
     );
+    await removeEditedMessages(values, chat.id, userConversation.id);
     send({ type: "done", assistantConversation });
     res.end();
   } catch (aiError) {
@@ -318,6 +352,7 @@ const createConversationStream = async (req, res) => {
         written.trim() || STOPPED_NOTE,
         chat.id
       );
+      await removeEditedMessages(values, chat.id, userConversation.id);
       return;
     }
 

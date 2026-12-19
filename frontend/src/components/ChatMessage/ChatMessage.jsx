@@ -8,6 +8,7 @@ import {
   Volume2,
   VolumeX,
   RefreshCw,
+  Pencil,
 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm'; // tables, ~~strikethrough~~, task lists
@@ -148,8 +149,67 @@ function Attachments({ files }) {
   );
 }
 
-// Buttons under a message: Copy, and for answers Read aloud and Regenerate
-function MessageActions({ role, content, onRegenerate }) {
+// "Edit" on your own message: change the text and send it again.
+// Enter sends, Shift+Enter starts a new line, Escape cancels.
+function EditBox({ content, onSend, onCancel }) {
+  const [draft, setDraft] = useState(content);
+  const textareaRef = useRef(null);
+
+  // Start with the cursor at the end, and grow the box with the text
+  useEffect(() => {
+    const box = textareaRef.current;
+    box.focus();
+    box.setSelectionRange(box.value.length, box.value.length);
+  }, []);
+  useEffect(() => {
+    const box = textareaRef.current;
+    box.style.height = 'auto';
+    box.style.height = `${Math.min(box.scrollHeight, 300)}px`;
+  }, [draft]);
+
+  const text = draft.trim();
+  const canSend = text !== '' && text !== content.trim();
+
+  const handleKeyDown = event => {
+    if (event.key === 'Escape') onCancel();
+    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      if (canSend) onSend(text);
+    }
+  };
+
+  return (
+    <div className={styles.editBox}>
+      <textarea
+        ref={textareaRef}
+        className={styles.editInput}
+        value={draft}
+        maxLength={10000}
+        rows={1}
+        aria-label='Edit message'
+        onChange={event => setDraft(event.target.value)}
+        onKeyDown={handleKeyDown}
+      />
+      <div className={styles.editButtons}>
+        <button type='button' className={styles.editCancel} onClick={onCancel}>
+          Cancel
+        </button>
+        <button
+          type='button'
+          className={styles.editSend}
+          disabled={!canSend}
+          onClick={() => onSend(text)}
+        >
+          Send
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// Buttons under a message: Copy, and Edit on your own messages;
+// Read aloud and Regenerate on answers
+function MessageActions({ role, content, onRegenerate, onEdit }) {
   const [copied, copy] = useCopy();
   const [isSpeaking, setIsSpeaking] = useState(false);
   const speakingRef = useRef(false);
@@ -191,6 +251,12 @@ function MessageActions({ role, content, onRegenerate }) {
         {copied ? <Check size={16} /> : <Copy size={16} />}
       </button>
 
+      {role === 'user' && onEdit && (
+        <button type='button' className={styles.actionBtn} title='Edit' onClick={onEdit}>
+          <Pencil size={16} />
+        </button>
+      )}
+
       {role === 'assistant' && canSpeak && (
         <button
           type='button'
@@ -217,6 +283,7 @@ function MessageActions({ role, content, onRegenerate }) {
 }
 
 // onRegenerate: only passed for the last answer of a saved chat
+// onEdit(newText): only passed for your own saved messages
 // showActions: false for messages that are not saved (e.g. error notes)
 export default function ChatMessage({
   role,
@@ -225,7 +292,10 @@ export default function ChatMessage({
   onRegenerate,
   showActions = true,
   isStreaming = false, // the answer is still being written: show a cursor
+  onEdit,
 }) {
+  const [isEditing, setIsEditing] = useState(false);
+
   return (
     <div
       className={`${styles.message} ${styles[role]} ${isStreaming ? styles.streaming : ''}`}
@@ -237,23 +307,39 @@ export default function ChatMessage({
           <Bot size={18} color='white' />
         )}
       </div>
-      <div className={styles.body}>
-        <div className={styles.content}>
-          {role === 'user' ? (
-            <>
-              {attachments.length > 0 && <Attachments files={attachments} />}
-              {content}
-            </>
-          ) : (
-            <div className={styles.markdownBody}>
-              <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
+      <div className={`${styles.body} ${isEditing ? styles.editing : ''}`}>
+        {isEditing ? (
+          <EditBox
+            content={content}
+            onCancel={() => setIsEditing(false)}
+            onSend={text => {
+              setIsEditing(false);
+              onEdit(text);
+            }}
+          />
+        ) : (
+          <div className={styles.content}>
+            {role === 'user' ? (
+              <>
+                {attachments.length > 0 && <Attachments files={attachments} />}
                 {content}
-              </ReactMarkdown>
-            </div>
-          )}
-        </div>
-        {showActions && (
-          <MessageActions role={role} content={content} onRegenerate={onRegenerate} />
+              </>
+            ) : (
+              <div className={styles.markdownBody}>
+                <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
+                  {content}
+                </ReactMarkdown>
+              </div>
+            )}
+          </div>
+        )}
+        {showActions && !isEditing && (
+          <MessageActions
+            role={role}
+            content={content}
+            onRegenerate={onRegenerate}
+            onEdit={onEdit ? () => setIsEditing(true) : undefined}
+          />
         )}
       </div>
     </div>

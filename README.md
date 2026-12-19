@@ -14,6 +14,26 @@ The React frontend was provided by Evangadi Education. This project adds the bac
 
 The backend runs on Render's free plan, which sleeps after 15 minutes without visits: the first question after a break can take up to a minute.
 
+## Screenshots
+
+**A chat:** answers stream in word by word, with highlighted code and a Copy button.
+
+![A chat with a JavaScript debounce function and its explanation, in the dark theme](docs/screenshots/chat.png)
+
+**New chat:** the greeting and input box in the middle, like ChatGPT.
+
+![A new chat with "What's on your mind today?" and the input box in the middle](docs/screenshots/new-chat.png)
+
+**Light theme** (Settings → Theme):
+
+![The same chat in the light theme](docs/screenshots/chat-light.png)
+
+**Share a chat** as a read-only link:
+
+![The Share dialog with a Create link button](docs/screenshots/share.png)
+
+## Architecture
+
 ![Architecture](Architecture.png)
 
 ## Features

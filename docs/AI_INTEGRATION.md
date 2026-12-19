@@ -7,7 +7,7 @@ The code lives in `backend/services/geminiService.js` and is called from `create
 ```
 POST /api/chat/conversations  { "question": "..." }
   1. Validate the question (400 if missing, empty, not text or too long)
-  2. Load the last 10 messages from MySQL (context)
+  2. Load the last 10 messages of the same chat from MySQL (context)
   3. Send system instruction + history + question to Gemini
   4. Save the question and the answer in MySQL
   5. Return both messages (201)
@@ -40,6 +40,7 @@ Gemini is **stateless**: it does not remember earlier requests. To support follo
 
 - The database stores the AI's role as `assistant`; Gemini calls it `model`, so the service converts it.
 - Only the last 10 messages are sent, to keep requests fast and within free-tier limits.
+- History comes only from the **same chat**. A new chat starts with no history, so separate chats never mix topics.
 - History must start with a `user` message, so leading `assistant` messages are dropped.
 
 ## Model selection and fallback

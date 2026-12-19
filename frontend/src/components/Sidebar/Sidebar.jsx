@@ -79,7 +79,7 @@ export default function Sidebar({
             title='Search chats (Ctrl+K)'
             onClick={openSearch}
           >
-            <Search size={20} />
+            <Search size={18} />
           </button>
           <button
             type='button'
@@ -87,7 +87,7 @@ export default function Sidebar({
             title='Close sidebar'
             onClick={onCloseSidebar}
           >
-            <PanelLeftClose size={20} />
+            <PanelLeftClose size={18} />
           </button>
         </div>
       </div>
@@ -103,7 +103,7 @@ export default function Sidebar({
               onNewChat();
             }}
           >
-            <SquarePen size={18} />
+            <SquarePen size={16} />
             <span>New chat</span>
           </a>
           <a
@@ -115,7 +115,7 @@ export default function Sidebar({
               onOpenImages();
             }}
           >
-            <ImageIcon size={18} />
+            <ImageIcon size={16} />
             <span>Images</span>
           </a>
           <a
@@ -127,7 +127,7 @@ export default function Sidebar({
               onStartDeepResearch();
             }}
           >
-            <Microscope size={18} />
+            <Microscope size={16} />
             <span>Deep research</span>
           </a>
 
@@ -140,7 +140,7 @@ export default function Sidebar({
               onOpenApps();
             }}
           >
-            <LayoutGrid size={18} />
+            <LayoutGrid size={16} />
             <span>Apps</span>
           </a>
           <a
@@ -152,7 +152,7 @@ export default function Sidebar({
               onOpenCodex();
             }}
           >
-            <Code2 size={18} />
+            <Code2 size={16} />
             <span>Codex</span>
           </a>
         </nav>
@@ -167,7 +167,7 @@ export default function Sidebar({
               if (!isBusy) setIsNewProjectOpen(true);
             }}
           >
-            <FolderPlus size={18} />
+            <FolderPlus size={16} />
             <span>New project</span>
           </a>
           {projects.map(project => (
@@ -175,7 +175,7 @@ export default function Sidebar({
               key={project.id}
               // ChatItem shows "title", so the project name is passed as title
               chat={{ id: project.id, title: project.name }}
-              icon={<FolderClosed size={18} className={styles.folderIcon} />}
+              icon={<FolderClosed size={16} className={styles.folderIcon} />}
               isActive={activeView === 'project' && project.id === activeProjectId}
               isBusy={isBusy}
               onSelect={onOpenProject}

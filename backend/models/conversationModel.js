@@ -52,4 +52,9 @@ const updateContent = async (id, content) => {
   ]);
 };
 
-module.exports = { findAll, findByChat, findRecent, create, updateContent };
+// Delete one message (its attached files are deleted with it: ON DELETE CASCADE)
+const remove = async (id) => {
+  await db.query("DELETE FROM conversations WHERE id = ?", [id]);
+};
+
+module.exports = { findAll, findByChat, findRecent, create, updateContent, remove };

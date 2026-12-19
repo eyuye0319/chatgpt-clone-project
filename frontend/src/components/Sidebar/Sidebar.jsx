@@ -29,6 +29,7 @@ export default function Sidebar({
   onStartDeepResearch,
   onOpenApps,
   onOpenCodex,
+  onCloseSidebar,
   projects,
   activeProjectId,
   onOpenProject,
@@ -66,11 +67,14 @@ export default function Sidebar({
   return (
     <aside className={`${styles.sidebar} ${isBusy ? styles.busy : ''}`}>
       <div className={styles.header}>
-        <div className={styles.logo}>
-          <div className={styles.iconBtn}>
-            <PanelLeftClose size={20} />
-          </div>
-        </div>
+        <button
+          type='button'
+          className={styles.iconBtn}
+          title='Close sidebar'
+          onClick={onCloseSidebar}
+        >
+          <PanelLeftClose size={20} />
+        </button>
         <button
           className={styles.iconBtn}
           title='New chat'

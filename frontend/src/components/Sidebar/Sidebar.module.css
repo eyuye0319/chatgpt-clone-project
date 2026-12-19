@@ -23,15 +23,6 @@
   background-color: var(--bg-sidebar);
 }
 
-.logo {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-weight: 600;
-  font-size: 14px;
-  color: var(--text-secondary);
-}
-
 .iconBtn {
   background: none;
   border: none;

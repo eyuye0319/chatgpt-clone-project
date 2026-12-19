@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS chats (
   id         INT AUTO_INCREMENT PRIMARY KEY,
   title      VARCHAR(255) NOT NULL,
   project_id INT NULL,
+  app_id     VARCHAR(50) NULL, -- e.g. "sql-helper"; rules are in services/apps.js
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   -- Deleting a project keeps its chats (they leave the project)

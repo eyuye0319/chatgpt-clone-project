@@ -8,6 +8,8 @@ import {
   FolderKanban,
   PanelLeftClose,
 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import SearchChats from '../SearchChats/SearchChats';
 import styles from './Sidebar.module.css';
 
 export default function Sidebar({
@@ -17,6 +19,25 @@ export default function Sidebar({
   onNewChat,
   isBusy,
 }) {
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+
+  // Chats cannot be switched while an answer is loading, so search waits too
+  const openSearch = () => {
+    if (!isBusy) setIsSearchOpen(true);
+  };
+
+  // Ctrl+K (Cmd+K on Mac) opens "Search chats", like ChatGPT
+  useEffect(() => {
+    const handleKeyDown = e => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        if (!isBusy) setIsSearchOpen(true);
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [isBusy]);
+
   return (
     <aside className={`${styles.sidebar} ${isBusy ? styles.busy : ''}`}>
       <div className={styles.header}>
@@ -46,7 +67,15 @@ export default function Sidebar({
           <SquarePen size={18} />
           <span>New chat</span>
         </a>
-        <a href='#' className={styles.item}>
+        <a
+          href='#'
+          className={styles.item}
+          title='Search chats (Ctrl+K)'
+          onClick={e => {
+            e.preventDefault();
+            openSearch();
+          }}
+        >
           <Search size={18} />
           <span>Search chats</span>
         </a>
@@ -92,6 +121,15 @@ export default function Sidebar({
             </a>
           ))}
         </div>
+      )}
+
+      {isSearchOpen && (
+        <SearchChats
+          chats={chats}
+          onSelectChat={onSelectChat}
+          onNewChat={onNewChat}
+          onClose={() => setIsSearchOpen(false)}
+        />
       )}
     </aside>
   );

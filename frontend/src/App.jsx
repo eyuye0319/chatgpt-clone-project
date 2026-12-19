@@ -80,12 +80,19 @@ function App() {
     scrollToBottom();
   }, [conversations, isLoading]);
 
-  const handleSendMessage = async question => {
-    // Optimistically add user message
+  // options from the "+" menu: { attachments: [{name, mimeType, data, previewUrl}], thinking }
+  const handleSendMessage = async (question, { attachments = [], thinking = false } = {}) => {
+    // Optimistically add user message (files shown from their local preview links)
     const tempUserMessage = {
       id: Date.now(),
       role: 'user',
       content: question,
+      attachments: attachments.map((file, index) => ({
+        id: `temp-${index}`,
+        name: file.name,
+        mimeType: file.mimeType,
+        previewUrl: file.previewUrl,
+      })),
     };
     setConversations(prev => [...prev, tempUserMessage]);
     setIsLoading(true);
@@ -93,12 +100,22 @@ function App() {
     try {
       // activeChatId null → the backend creates a new chat for this question
       const { chat, userConversation, assistantConversation } =
-        await sendQuestion(question, activeChatId);
+        await sendQuestion(question, activeChatId, {
+          // only what the backend needs (not the local preview link)
+          attachments: attachments.map(({ name, mimeType, data }) => ({
+            name,
+            mimeType,
+            data,
+          })),
+          thinking,
+        });
       // Replace temp message with real ones
       setConversations(prev => {
         const filtered = prev.filter(msg => msg.id !== tempUserMessage.id);
         return [...filtered, userConversation, assistantConversation];
       });
+      // The saved files are now loaded from the server: free the local previews
+      attachments.forEach(file => URL.revokeObjectURL(file.previewUrl));
       // A new chat now has an id; keep it open for the next question
       latestChatRef.current = chat.id;
       setActiveChatId(chat.id);

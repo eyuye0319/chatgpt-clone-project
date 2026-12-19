@@ -12,7 +12,14 @@ const markdownComponents = {
 
     if (match) {
       return (
-        <SyntaxHighlighter style={vscDarkPlus} language={match[1]} PreTag='div'>
+        <SyntaxHighlighter
+          style={vscDarkPlus}
+          language={match[1]}
+          PreTag='div'
+          // The surrounding <pre> already draws the dark box,
+          // so the highlighter must not draw a second one inside it
+          customStyle={{ margin: 0, padding: 0, background: 'transparent' }}
+        >
           {String(children).replace(/\n$/, '')}
         </SyntaxHighlighter>
       );

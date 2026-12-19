@@ -4,6 +4,16 @@ Evangadi Education, Phase 4, Week 2 assignment.
 
 The React frontend was provided by Evangadi Education. This project adds the backend: a Node.js/Express API that stores chat messages in MySQL and generates answers with the Google Gemini API. The assistant only answers programming, software engineering, computer science and IT questions.
 
+**Live demo:** https://chatgpt-clone-evangadi.vercel.app
+
+| Part | Hosted on | Address |
+| --- | --- | --- |
+| Frontend (React) | Vercel | https://chatgpt-clone-evangadi.vercel.app |
+| Backend (Express API) | Render | https://chatgpt-clone-evangadi-api.onrender.com |
+| Database (MySQL compatible) | TiDB Cloud | private |
+
+The backend runs on Render's free plan, which sleeps after 15 minutes without visits: the first question after a break can take up to a minute.
+
 ![Architecture](Architecture.png)
 
 ## Features
@@ -160,9 +170,11 @@ See [docs/TESTING.md](docs/TESTING.md) for the Postman collection and full test 
 
 ## Deployment
 
-Live app: https://chatgpt-clone-evangadi.vercel.app
+- **Frontend:** Vercel, https://chatgpt-clone-evangadi.vercel.app (Root Directory `frontend`, env `VITE_API_URL`)
+- **Backend:** Render, https://chatgpt-clone-evangadi-api.onrender.com (Root Directory `backend`, env from `backend/.env.example`)
+- **Database:** TiDB Cloud Starter (free, MySQL compatible), tables created with `npm run db:setup`
 
-Database on TiDB Cloud, backend on Render, frontend on Vercel, all on free plans. Step by step: [docs/DEPLOY.md](docs/DEPLOY.md)
+All three are on free plans. Every push to `main` redeploys the frontend and backend. Step by step: [docs/DEPLOY.md](docs/DEPLOY.md)
 
 ## Progress
 

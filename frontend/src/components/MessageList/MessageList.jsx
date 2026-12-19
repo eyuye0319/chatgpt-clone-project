@@ -13,7 +13,12 @@ export default function MessageList({
         <div className={styles.empty}>What are you working on?</div>
       ) : (
         conversations.map(msg => (
-          <ChatMessage key={msg.id} role={msg.role} content={msg.content} />
+          <ChatMessage
+            key={msg.id}
+            role={msg.role}
+            content={msg.content}
+            attachments={msg.attachments}
+          />
         ))
       )}
 

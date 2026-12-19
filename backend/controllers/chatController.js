@@ -13,9 +13,9 @@ const parseChatId = (value) => {
   return Number.isInteger(id) && id > 0 ? id : NaN;
 };
 
-// Load the most recent messages, oldest first, starting with a user message
-const getRecentHistory = async () => {
-  const history = await Conversation.findRecent(HISTORY_LIMIT);
+// Load the most recent messages of a chat, oldest first, starting with a user message
+const getRecentHistory = async (chatId) => {
+  const history = await Conversation.findRecent(HISTORY_LIMIT, chatId);
 
   // Gemini expects the conversation to start with a user message
   while (history.length > 0 && history[0].role !== "user") {
@@ -94,8 +94,23 @@ const createConversation = async (req, res) => {
     });
   }
 
-  // ---- 2. Load recent history (context for follow-up questions) ----
-  const history = await getRecentHistory();
+  // chatId is optional: without it, this question starts a new chat
+  const chatId = parseChatId(req.body.chatId);
+
+  if (Number.isNaN(chatId)) {
+    return res
+      .status(400)
+      .json({ success: false, message: "chatId must be a positive number." });
+  }
+
+  const existingChat = chatId ? await Chat.findById(chatId) : null;
+
+  if (chatId && !existingChat) {
+    return res.status(404).json({ success: false, message: "Chat not found." });
+  }
+
+  // ---- 2. Load this chat's recent history (a new chat has none) ----
+  const history = existingChat ? await getRecentHistory(existingChat.id) : [];
 
   // ---- 3. Ask Gemini ----
   let answer;
@@ -114,13 +129,28 @@ const createConversation = async (req, res) => {
   }
 
   // ---- 4. Save both messages (only after Gemini succeeded) ----
-  const userConversation = await Conversation.create("user", trimmedQuestion);
-  const assistantConversation = await Conversation.create("assistant", answer);
+  // A new chat is created only now, so a failed AI call leaves no empty chat
+  const chat = existingChat || (await Chat.create(trimmedQuestion));
 
-  // ---- 5. Return both saved messages in the shape the frontend expects ----
+  const userConversation = await Conversation.create(
+    "user",
+    trimmedQuestion,
+    chat.id
+  );
+  const assistantConversation = await Conversation.create(
+    "assistant",
+    answer,
+    chat.id
+  );
+
+  if (existingChat) {
+    await Chat.touch(chat.id); // move this chat to the top of Recents
+  }
+
+  // ---- 5. Return the chat and both saved messages ----
   res.status(201).json({
     success: true,
-    data: { userConversation, assistantConversation },
+    data: { chat, userConversation, assistantConversation },
   });
 };
 

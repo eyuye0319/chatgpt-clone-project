@@ -74,10 +74,14 @@ const findImages = async (limit = 200) => {
 // ("Regenerate"). Returns [{ mimeType, buffer }]
 const findFilesByConversationId = async (conversationId) => {
   const [rows] = await db.query(
-    "SELECT mime_type, data FROM attachments WHERE conversation_id = ? ORDER BY id ASC",
+    "SELECT name, mime_type, data FROM attachments WHERE conversation_id = ? ORDER BY id ASC",
     [conversationId]
   );
-  return rows.map((row) => ({ mimeType: row.mime_type, buffer: row.data }));
+  return rows.map((row) => ({
+    name: row.name,
+    mimeType: row.mime_type,
+    buffer: row.data,
+  }));
 };
 
 module.exports = {

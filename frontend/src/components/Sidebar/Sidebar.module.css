@@ -3,8 +3,11 @@
   background-color: var(--bg-sidebar);
   display: flex;
   flex-direction: column;
-  padding: 12px;
+  padding: 0 12px 12px;
   border-right: 1px solid var(--border-color);
+  /* The whole sidebar scrolls (like ChatGPT), so on a short window
+     Recents gets all the space below the menu, not a thin strip */
+  overflow-y: auto;
 }
 
 .header {
@@ -12,7 +15,12 @@
   align-items: center;
   justify-content: space-between;
   margin-bottom: 20px;
-  padding: 8px;
+  padding: 20px 8px 8px;
+  /* Stays at the top while the rest of the sidebar scrolls */
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background-color: var(--bg-sidebar);
 }
 
 .logo {
@@ -47,11 +55,8 @@
   gap: 4px;
 }
 
-/* "Recents" chat list: fills the remaining height and scrolls */
+/* "Recents" chat list (scrolls together with the whole sidebar) */
 .recents {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 2px;

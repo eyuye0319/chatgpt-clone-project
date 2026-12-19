@@ -75,3 +75,16 @@ Tested with Postman, curl and `npm run test:api`.
 
 - After moving SQL into `models/conversationModel.js`, POST and GET were tested again and returned the same response shapes.
 - `npm run test:api`: 8/8 checks passed (new check: GET body contains a `conversations` list).
+
+### Frontend integration (2026-12-19)
+
+Backend on `http://localhost:3777`, React app on `http://localhost:5173`.
+
+| # | Test                                              | Expected                                              | Result |
+| - | ------------------------------------------------- | ----------------------------------------------------- | ------ |
+| 1 | Ask "what is react" in the browser                | Answer appears without refreshing, Markdown rendered  | ✅ Bold text and bullet lists rendered |
+| 2 | Ask "what is hawi" (off-topic)                    | Polite rejection shown in the chat                    | ✅ Pass |
+| 3 | Messages saved from the browser                   | New user + assistant rows in MySQL                    | ✅ Saved as messages 21–24 |
+| 4 | Previous conversations after a refresh            | GET returns all saved messages                        | ✅ GET returns the browser messages |
+| 5 | CORS preflight from `localhost:5173`              | Backend allows the React origin                       | ✅ 204 |
+| 6 | Backend stopped, then ask a question              | "There was an error generating a response." in chat   | ⏳ To test |

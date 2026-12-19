@@ -9,6 +9,11 @@ const {
 } = require("../services/geminiService");
 const { parseAttachments } = require("../utils/attachments");
 const { findApp, listApps } = require("../services/apps");
+const {
+  getPath,
+  addVersionInfo,
+  findLastInBranch,
+} = require("../utils/messageTree");
 
 const MAX_QUESTION_LENGTH = 10000; // protect against huge requests (room for pasted code)
 const HISTORY_LIMIT = 10; // how many previous messages to send as context
@@ -42,10 +47,15 @@ const sendAiError = (res, error) => {
   });
 };
 
-// Load the most recent messages of a chat, oldest first, starting with a user message.
-// beforeId (optional): only the messages before that one (Edit)
-const getRecentHistory = async (chatId, beforeId = null) => {
-  const history = await Conversation.findRecent(HISTORY_LIMIT, chatId, beforeId);
+// Context for Gemini: the last messages of the chat's shown version, up to
+// and including lastId (the message the new one follows), oldest first.
+// messages: all messages of the chat (see utils/messageTree.js)
+const getHistory = (messages, lastId) => {
+  if (!lastId) return []; // the chat's first question has no history
+
+  const history = getPath(messages, lastId)
+    .slice(-HISTORY_LIMIT)
+    .map(({ role, content }) => ({ role, content }));
 
   // Gemini expects the conversation to start with a user message
   while (history.length > 0 && history[0].role !== "user") {
@@ -53,6 +63,22 @@ const getRecentHistory = async (chatId, beforeId = null) => {
   }
 
   return history;
+};
+
+// The messages a chat shows: the version that ends at lastId, with each
+// message's files and, where there are several versions, "< 2/3 >" info
+const loadChatMessages = async (chatId, lastId) => {
+  const all = await Conversation.findByChat(chatId);
+  const shown = addVersionInfo(getPath(all, lastId), all);
+
+  // Add the attached files' info (not the bytes) to each message
+  const attachmentsByMessage = await Attachment.findInfoByConversationIds(
+    shown.map((message) => message.id)
+  );
+  return shown.map((message) => ({
+    ...message,
+    attachments: attachmentsByMessage[message.id] || [],
+  }));
 };
 
 // GET /api/chat/chats              → all chats (for the sidebar)
@@ -98,13 +124,20 @@ const getConversations = async (req, res) => {
       .json({ success: false, message: "chatId must be a positive number." });
   }
 
-  if (chatId && !(await Chat.findById(chatId))) {
-    return res.status(404).json({ success: false, message: "Chat not found." });
+  if (chatId) {
+    const chat = await Chat.findById(chatId);
+    if (!chat) {
+      return res.status(404).json({ success: false, message: "Chat not found." });
+    }
+
+    // Only the version of the chat that is shown (not every regenerated answer)
+    return res.status(200).json({
+      success: true,
+      data: { conversations: await loadChatMessages(chat.id, chat.current_message_id) },
+    });
   }
 
-  const conversations = chatId
-    ? await Conversation.findByChat(chatId)
-    : await Conversation.findAll();
+  const conversations = await Conversation.findAll();
 
   // Add the attached files' info (not the bytes) to each message
   const attachmentsByMessage = await Attachment.findInfoByConversationIds(
@@ -179,29 +212,36 @@ const parseQuestionRequest = async (body = {}) => {
   const existingChat = chatId ? await Chat.findById(chatId) : null;
   if (chatId && !existingChat) return fail(404, "Chat not found.");
 
+  // All messages of the chat (a new chat has none)
+  const messages = existingChat ? await Conversation.findByChat(existingChat.id) : [];
+
+  // The new question follows the last message of the version being shown
+  let parentId = existingChat
+    ? getPath(messages, existingChat.current_message_id).at(-1)?.id ?? null
+    : null;
+
   // editMessageId (optional): "Edit" on a question already sent. The new
-  // question replaces that one and everything after it in the same chat.
+  // question becomes another version of it: it follows the same message, and
+  // the old question stays available with "< 1/2 >".
   const editMessageId = parseChatId(body.editMessageId);
   if (Number.isNaN(editMessageId)) {
     return fail(400, "editMessageId must be a positive number.");
   }
   if (editMessageId) {
     if (!existingChat) return fail(400, "editMessageId needs a chatId.");
-    const edited = await Conversation.findById(editMessageId);
-    if (!edited || edited.chat_id !== existingChat.id || edited.role !== "user") {
-      return fail(404, "Message not found.");
-    }
+    const edited = messages.find((message) => message.id === editMessageId);
+    if (!edited || edited.role !== "user") return fail(404, "Message not found.");
+
+    parentId = edited.parent_id;
     // The edited question keeps its files unless new ones are sent
     if (files.length === 0) {
       files = await Attachment.findFilesByConversationId(editMessageId);
     }
   }
 
-  // This chat's recent history (a new chat has none). For an edit: only the
-  // messages before the edited question, as if the later ones never happened.
-  const history = existingChat
-    ? await getRecentHistory(existingChat.id, editMessageId)
-    : [];
+  // History for Gemini: the shown version up to the message the question
+  // follows (for an edit: only what came before the edited question)
+  const history = getHistory(messages, parentId);
 
   // A chat keeps the app it was started with, so follow-up questions use it too
   const app = findApp(existingChat ? existingChat.app_id : appId) || null;
@@ -214,6 +254,9 @@ const parseQuestionRequest = async (body = {}) => {
       files,
       projectId: projectId || null,
       editMessageId,
+      parentId,
+      // shown again if the AI fails (the new question is then removed)
+      previousMessageId: existingChat ? existingChat.current_message_id : null,
       aiOptions: { files, thinking, deepResearch, app, modelChoice },
     },
   };
@@ -221,7 +264,14 @@ const parseQuestionRequest = async (body = {}) => {
 
 // Save the question (with its files) in an existing chat, or in a new chat
 // titled after it. Returns { chat, userConversation }.
-const saveQuestion = async ({ question, existingChat, files, projectId, aiOptions }) => {
+const saveQuestion = async ({
+  question,
+  existingChat,
+  files,
+  projectId,
+  parentId,
+  aiOptions,
+}) => {
   const chat =
     existingChat ||
     (await Chat.create(question, {
@@ -229,7 +279,13 @@ const saveQuestion = async ({ question, existingChat, files, projectId, aiOption
       appId: aiOptions.app ? aiOptions.app.id : null,
     }));
 
-  const userConversation = await Conversation.create("user", question, chat.id);
+  const userConversation = await Conversation.create(
+    "user",
+    question,
+    chat.id,
+    parentId
+  );
+  await Chat.setCurrentMessage(chat.id, userConversation.id);
   // Files are saved with the question; responses only carry their
   // id/name/type, the browser loads the file itself from /attachments/:id
   userConversation.attachments = await Attachment.createMany(
@@ -244,13 +300,11 @@ const saveQuestion = async ({ question, existingChat, files, projectId, aiOption
   return { chat, userConversation };
 };
 
-// Edit: once the new question has its answer, remove the edited question and
-// everything after it (up to the new question). Done last, so a failed AI
-// call leaves the chat as it was.
-const removeEditedMessages = async (values, chatId, newQuestionId) => {
-  if (values.editMessageId) {
-    await Conversation.removeRange(chatId, values.editMessageId, newQuestionId);
-  }
+// Save an answer after its question; the chat now shows this answer
+const saveAnswer = async (chatId, questionId, content) => {
+  const answer = await Conversation.create("assistant", content, chatId, questionId);
+  await Chat.setCurrentMessage(chatId, answer.id);
+  return answer;
 };
 
 // POST /api/chat/conversations
@@ -274,12 +328,7 @@ const createConversation = async (req, res) => {
   // ---- 3. Save both messages (only after Gemini succeeded) ----
   // A new chat is created only now, so a failed AI call leaves no empty chat
   const { chat, userConversation } = await saveQuestion(values);
-  const assistantConversation = await Conversation.create(
-    "assistant",
-    answer,
-    chat.id
-  );
-  await removeEditedMessages(values, chat.id, userConversation.id);
+  const assistantConversation = await saveAnswer(chat.id, userConversation.id, answer);
 
   // ---- 4. Return the chat and both saved messages ----
   res.status(201).json({
@@ -336,23 +385,20 @@ const createConversationStream = async (req, res) => {
       },
     });
 
-    const assistantConversation = await Conversation.create(
-      "assistant",
-      answer,
-      chat.id
-    );
-    await removeEditedMessages(values, chat.id, userConversation.id);
-    send({ type: "done", assistantConversation });
+    const assistantConversation = await saveAnswer(chat.id, userConversation.id, answer);
+
+    // After an edit the questions now have versions: send the chat again
+    // with its "< 2/2 >" info
+    const done = { type: "done", assistantConversation };
+    if (values.editMessageId) {
+      done.conversations = await loadChatMessages(chat.id, assistantConversation.id);
+    }
+    send(done);
     res.end();
   } catch (aiError) {
     if (controller.signal.aborted) {
       // Stopped by the user: keep what was written (or a short note)
-      await Conversation.create(
-        "assistant",
-        written.trim() || STOPPED_NOTE,
-        chat.id
-      );
-      await removeEditedMessages(values, chat.id, userConversation.id);
+      await saveAnswer(chat.id, userConversation.id, written.trim() || STOPPED_NOTE);
       return;
     }
 
@@ -363,6 +409,8 @@ const createConversationStream = async (req, res) => {
     );
     if (values.existingChat) {
       await Conversation.remove(userConversation.id); // its files go with it
+      // show the version that was shown before
+      await Chat.setCurrentMessage(chat.id, values.previousMessageId);
     } else {
       await Chat.remove(chat.id); // the new chat, with its message
     }
@@ -533,8 +581,9 @@ const getImages = async (req, res) => {
 };
 
 // POST /api/chat/chats/:id/regenerate   body (optional): { "model": "lite" }
-// Asks the AI again for the LAST answer of a chat and replaces it ("Regenerate").
-// The same question, its files, the chat's app and the earlier history are used.
+// Asks the AI again for the LAST answer of the shown version ("Regenerate").
+// The new answer is added as another version of it ("< 2/2 >"); the old one
+// is kept. The same question, its files, the chat's app and history are used.
 const regenerateAnswer = async (req, res) => {
   const id = parseChatId(req.params.id);
 
@@ -557,30 +606,20 @@ const regenerateAnswer = async (req, res) => {
     return res.status(404).json({ success: false, message: "Chat not found." });
   }
 
-  // The last answer, and the question just before it
+  // The last answer of the shown version, and the question it answers
   const messages = await Conversation.findByChat(id);
-  const answerIndex = messages.findLastIndex((m) => m.role === "assistant");
-  const questionIndex = messages.findLastIndex(
-    (m, index) => m.role === "user" && index < answerIndex
-  );
+  const shown = getPath(messages, chat.current_message_id);
+  const answerIndex = shown.findLastIndex((m) => m.role === "assistant");
+  const question = shown[answerIndex - 1];
 
-  if (answerIndex === -1 || questionIndex === -1) {
+  if (answerIndex === -1 || !question || question.role !== "user") {
     return res
       .status(400)
       .json({ success: false, message: "There is no answer to regenerate." });
   }
 
-  const question = messages[questionIndex];
-
   // Same context as the first time: the messages before the question
-  const history = messages
-    .slice(0, questionIndex)
-    .slice(-HISTORY_LIMIT)
-    .map(({ role, content }) => ({ role, content }));
-  while (history.length > 0 && history[0].role !== "user") {
-    history.shift();
-  }
-
+  const history = getHistory(messages, question.parent_id);
   const files = await Attachment.findFilesByConversationId(question.id);
 
   let answer;
@@ -594,14 +633,58 @@ const regenerateAnswer = async (req, res) => {
     return sendAiError(res, error);
   }
 
-  const answerId = messages[answerIndex].id;
-  await Conversation.updateContent(answerId, answer);
+  const assistantConversation = await saveAnswer(id, question.id, answer);
 
+  // The chat again, now showing the new answer with "< 2/2 >"
   res.status(200).json({
     success: true,
     data: {
-      assistantConversation: { id: answerId, role: "assistant", content: answer },
+      assistantConversation,
+      conversations: await loadChatMessages(id, assistantConversation.id),
     },
+  });
+};
+
+// POST /api/chat/chats/:id/versions   body: { "messageId": 15 }
+// "< 2/3 >": show another version of a message. messageId is a message of
+// this chat; the chat then shows it and what was written after it.
+// Returns the chat's messages in the new version.
+const switchVersion = async (req, res) => {
+  const id = parseChatId(req.params.id);
+  const messageId = parseChatId(req.body?.messageId);
+
+  if (!id) {
+    return res.status(400).json({
+      success: false,
+      message: "Chat id must be a positive whole number.",
+    });
+  }
+
+  if (!messageId) {
+    return res.status(400).json({
+      success: false,
+      message: "messageId must be a positive whole number.",
+    });
+  }
+
+  const chat = await Chat.findById(id);
+
+  if (!chat) {
+    return res.status(404).json({ success: false, message: "Chat not found." });
+  }
+
+  const messages = await Conversation.findByChat(id);
+
+  if (!messages.some((message) => message.id === messageId)) {
+    return res.status(404).json({ success: false, message: "Message not found." });
+  }
+
+  const lastId = findLastInBranch(messages, messageId);
+  await Chat.setCurrentMessage(id, lastId);
+
+  res.status(200).json({
+    success: true,
+    data: { conversations: await loadChatMessages(id, lastId) },
   });
 };
 
@@ -630,6 +713,7 @@ module.exports = {
   getApps,
   getModels,
   regenerateAnswer,
+  switchVersion,
   getImages,
   getAttachment,
   getChats,

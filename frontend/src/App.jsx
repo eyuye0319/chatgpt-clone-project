@@ -10,6 +10,7 @@ import Sidebar from './components/Sidebar/Sidebar';
 import ChatHeader from './components/ChatHeader/ChatHeader';
 import MessageList from './components/MessageList/MessageList';
 import ChatInput from './components/ChatInput/ChatInput';
+import ImageGallery from './components/ImageGallery/ImageGallery';
 import './App.css';
 
 function App() {
@@ -17,6 +18,7 @@ function App() {
   const [activeChatId, setActiveChatId] = useState(null); // null = new chat
   const [conversations, setConversations] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [view, setView] = useState('chat'); // 'chat' or 'images' (the gallery)
   const messagesEndRef = useRef(null);
   // The chat the user opened last. A slow request for an older chat
   // must not overwrite the messages of the chat opened after it.
@@ -69,7 +71,9 @@ function App() {
   // While an answer is loading, switching chats is blocked,
   // otherwise the answer would appear in the wrong chat
   const handleSelectChat = chatId => {
-    if (isLoading || chatId === activeChatId) return;
+    if (isLoading) return;
+    setView('chat'); // also when coming back from the Images gallery
+    if (chatId === activeChatId) return;
     setConversations([]);
     openChat(chatId);
   };
@@ -77,9 +81,16 @@ function App() {
   // "New chat": empty screen; the backend creates the chat on the first question
   const handleNewChat = () => {
     if (isLoading) return;
+    setView('chat');
     latestChatRef.current = null;
     setActiveChatId(null);
     setConversations([]);
+  };
+
+  // Sidebar "Images": show the gallery instead of the chat
+  const handleOpenImages = () => {
+    if (isLoading) return;
+    setView('images');
   };
 
   // "..." menu → Rename: save the new title, then show it in the list
@@ -115,7 +126,7 @@ function App() {
 
   useEffect(() => {
     scrollToBottom();
-  }, [conversations, isLoading]);
+  }, [conversations, isLoading, view]);
 
   // options from the "+" menu: { attachments: [{name, mimeType, data, previewUrl}], thinking }
   const handleSendMessage = async (question, { attachments = [], thinking = false } = {}) => {
@@ -191,22 +202,31 @@ function App() {
         onNewChat={handleNewChat}
         onRenameChat={handleRenameChat}
         onDeleteChat={handleDeleteChat}
+        activeView={view}
+        onOpenImages={handleOpenImages}
         isBusy={isLoading}
       />
 
       <main className='chat'>
         <ChatHeader />
 
-        <MessageList
-          conversations={conversations}
-          isLoading={isLoading}
-          messagesEndRef={messagesEndRef}
-        />
+        {view === 'images' ? (
+          // Clicking an image opens the chat it was sent in
+          <ImageGallery onOpenChat={handleSelectChat} />
+        ) : (
+          <>
+            <MessageList
+              conversations={conversations}
+              isLoading={isLoading}
+              messagesEndRef={messagesEndRef}
+            />
 
-        <ChatInput
-          handleSendMessage={handleSendMessage}
-          isLoading={isLoading}
-        />
+            <ChatInput
+              handleSendMessage={handleSendMessage}
+              isLoading={isLoading}
+            />
+          </>
+        )}
       </main>
     </div>
   );

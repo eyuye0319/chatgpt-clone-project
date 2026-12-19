@@ -15,7 +15,6 @@ import SearchChats from '../SearchChats/SearchChats';
 import styles from './Sidebar.module.css';
 
 const UNAVAILABLE_ITEMS = [
-  { label: 'Images', icon: <ImageIcon size={18} /> },
   { label: 'Apps', icon: <LayoutGrid size={18} /> },
   { label: 'Deep research', icon: <Microscope size={18} /> },
   { label: 'Codex', icon: <Code2 size={18} /> },
@@ -29,8 +28,11 @@ export default function Sidebar({
   onNewChat,
   onRenameChat,
   onDeleteChat,
+  activeView, // 'chat' or 'images'
+  onOpenImages,
   isBusy,
 }) {
+  const isChatView = activeView === 'chat';
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [chatToDelete, setChatToDelete] = useState(null); // asks "Delete chat?"
 
@@ -71,7 +73,7 @@ export default function Sidebar({
       <nav className={styles.nav}>
         <a
           href='#'
-          className={`${styles.item} ${activeChatId === null ? styles.active : ''}`}
+          className={`${styles.item} ${isChatView && activeChatId === null ? styles.active : ''}`}
           onClick={e => {
             e.preventDefault();
             onNewChat();
@@ -92,6 +94,19 @@ export default function Sidebar({
           <Search size={18} />
           <span>Search chats</span>
         </a>
+        <a
+          href='#'
+          className={`${styles.item} ${activeView === 'images' ? styles.active : ''}`}
+          title='All images attached in your chats'
+          onClick={e => {
+            e.preventDefault();
+            onOpenImages();
+          }}
+        >
+          <ImageIcon size={18} />
+          <span>Images</span>
+        </a>
+
         {/* ChatGPT features this project does not have: shown, but clearly unavailable */}
         {UNAVAILABLE_ITEMS.map(({ label, icon }) => (
           <span
@@ -113,7 +128,7 @@ export default function Sidebar({
             <ChatItem
               key={chat.id}
               chat={chat}
-              isActive={chat.id === activeChatId}
+              isActive={isChatView && chat.id === activeChatId}
               isBusy={isBusy}
               onSelect={onSelectChat}
               onRename={onRenameChat}

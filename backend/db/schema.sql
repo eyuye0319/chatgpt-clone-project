@@ -4,12 +4,23 @@ CREATE DATABASE IF NOT EXISTS chatgpt_clone;
 -- Switch to it
 USE chatgpt_clone;
 
--- One row per chat (shown in the sidebar "Recents" list)
+-- Projects: folders that group chats (sidebar "Projects")
+CREATE TABLE IF NOT EXISTS projects (
+  id         INT AUTO_INCREMENT PRIMARY KEY,
+  name       VARCHAR(100) NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- One row per chat (shown in the sidebar "Recents" list, or inside its project)
 CREATE TABLE IF NOT EXISTS chats (
   id         INT AUTO_INCREMENT PRIMARY KEY,
   title      VARCHAR(255) NOT NULL,
+  project_id INT NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  -- Deleting a project keeps its chats (they leave the project)
+  CONSTRAINT fk_chats_project
+    FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE SET NULL
 );
 
 -- One row per message; every message belongs to a chat

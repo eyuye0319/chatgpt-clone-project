@@ -16,6 +16,9 @@ The React frontend was provided by Evangadi Education. This project adds the bac
   - **Add photos & files:** attach up to 3 images (PNG, JPEG, WebP) or PDFs, for example a screenshot of an error, and ask about them.
   - **Thinking:** the model thinks longer before answering, for harder questions.
   - *Create image* and *Web search* are shown disabled: they are not included in the Gemini free tier.
+
+  ![The + menu with Add photos & files, Thinking, and the disabled Create image and Web search items](docs/screenshots/plus-menu.png)
+
 - All chats and messages are saved in MySQL.
 
 ## Tech stack

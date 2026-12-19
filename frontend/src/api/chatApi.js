@@ -18,6 +18,19 @@ export const searchChats = async text => {
   return response.data.data.chats;
 };
 
+// PATCH /api/chat/chats/5 → returns { id, title } with the saved title
+export const renameChat = async (chatId, title) => {
+  const response = await axios.patch(`${API_BASE_URL}/chat/chats/${chatId}`, {
+    title,
+  });
+  return response.data.data.chat;
+};
+
+// DELETE /api/chat/chats/5 → deletes the chat with its messages and files
+export const deleteChat = async chatId => {
+  await axios.delete(`${API_BASE_URL}/chat/chats/${chatId}`);
+};
+
 // GET /api/chat/conversations?chatId=5 → messages of one chat
 export const getConversations = async chatId => {
   const response = await axios.get(`${API_BASE_URL}/chat/conversations`, {

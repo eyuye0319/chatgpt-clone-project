@@ -60,6 +60,23 @@ check "POST non-text question" 400 \
   -H "Content-Type: application/json" \
   -d '{"question":123}'
 
+check "GET chats" 200 \
+  "$BASE_URL/api/chat/chats"
+
+check_body "GET chats returns a chats list" '"chats":\[' \
+  "$BASE_URL/api/chat/chats"
+
+check "GET conversations of unknown chat" 404 \
+  "$BASE_URL/api/chat/conversations?chatId=999999"
+
+check "GET conversations with invalid chatId" 400 \
+  "$BASE_URL/api/chat/conversations?chatId=abc"
+
+check "POST into unknown chat" 404 \
+  -X POST "$BASE_URL/api/chat/conversations" \
+  -H "Content-Type: application/json" \
+  -d '{"question":"What is HTTP?","chatId":999999}'
+
 check "Unknown route" 404 \
   "$BASE_URL/api/hello"
 

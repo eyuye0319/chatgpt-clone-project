@@ -8,6 +8,9 @@ const {
   getModels,
   regenerateAnswer,
   switchVersion,
+  shareChat,
+  unshareChat,
+  getSharedChat,
   getImages,
   getAttachment,
   getChats,
@@ -31,6 +34,9 @@ router.patch("/chats/:id", updateChat); // rename and/or move to a project
 router.delete("/chats/:id", deleteChat);
 router.post("/chats/:id/regenerate", regenerateAnswer);
 router.post("/chats/:id/versions", switchVersion); // "< 2/3 >"
+router.post("/chats/:id/share", shareChat); // create or update the link
+router.delete("/chats/:id/share", unshareChat);
+router.get("/share/:token", getSharedChat); // read-only shared chat
 router.get("/attachments/:id", getAttachment);
 router.get("/images", getImages);
 router.get("/apps", getApps);

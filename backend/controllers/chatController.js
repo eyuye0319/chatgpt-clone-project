@@ -1,3 +1,4 @@
+const crypto = require("crypto");
 const Conversation = require("../models/conversationModel");
 const Chat = require("../models/chatModel");
 const Project = require("../models/projectModel");
@@ -81,11 +82,26 @@ const loadChatMessages = async (chatId, lastId) => {
   }));
 };
 
-// GET /api/chat/chats              → all chats (for the sidebar)
+// GET /api/chat/chats              → all chats that are not archived (sidebar)
+// GET /api/chat/chats?archived=true → the archived chats
 // GET /api/chat/chats?search=docker → chats whose title or messages contain "docker"
 // Most recently used first in both cases
 const getChats = async (req, res) => {
-  const { search } = req.query;
+  const { search, archived } = req.query;
+
+  // ?archived=true → the archived chats (Settings → Archived chats)
+  if (archived !== undefined && archived !== "true" && archived !== "false") {
+    return res.status(400).json({
+      success: false,
+      message: "archived must be true or false.",
+    });
+  }
+  if (archived === "true") {
+    return res.status(200).json({
+      success: true,
+      data: { chats: await Chat.findArchived() },
+    });
+  }
 
   // ?search=a&search=b arrives as an array; only plain text is accepted
   if (search !== undefined && typeof search !== "string") {
@@ -471,11 +487,19 @@ const updateChat = async (req, res) => {
   const body = req.body || {};
   const hasTitle = body.title !== undefined;
   const hasProject = body.projectId !== undefined;
+  const hasArchived = body.archived !== undefined;
 
-  if (!hasTitle && !hasProject) {
+  if (!hasTitle && !hasProject && !hasArchived) {
     return res.status(400).json({
       success: false,
-      message: "Send a title, a projectId, or both.",
+      message: "Send a title, a projectId and/or archived.",
+    });
+  }
+
+  if (hasArchived && typeof body.archived !== "boolean") {
+    return res.status(400).json({
+      success: false,
+      message: "archived must be true or false.",
     });
   }
 
@@ -528,6 +552,7 @@ const updateChat = async (req, res) => {
 
   if (hasTitle) await Chat.rename(id, cleanTitle);
   if (hasProject) await Chat.setProject(id, projectId);
+  if (hasArchived) await Chat.setArchived(id, body.archived);
 
   res.status(200).json({
     success: true,
@@ -536,7 +561,105 @@ const updateChat = async (req, res) => {
         id,
         title: hasTitle ? cleanTitle : chat.title,
         project_id: hasProject ? projectId : chat.project_id,
+        archived: hasArchived ? body.archived : chat.archived_at !== null,
       },
+    },
+  });
+};
+
+// POST /api/chat/chats/:id/share
+// Creates a read-only link to the chat (/share/<token>), or updates it.
+// The link shows the chat as it is now: messages sent later are not shared
+// until the link is updated (like ChatGPT). Returns { shareToken }.
+const shareChat = async (req, res) => {
+  const id = parseChatId(req.params.id);
+
+  if (!id) {
+    return res.status(400).json({
+      success: false,
+      message: "Chat id must be a positive whole number.",
+    });
+  }
+
+  const chat = await Chat.findById(id);
+
+  if (!chat) {
+    return res.status(404).json({ success: false, message: "Chat not found." });
+  }
+
+  const messages = await Conversation.findByChat(id);
+
+  if (messages.length === 0) {
+    return res
+      .status(400)
+      .json({ success: false, message: "There is nothing to share yet." });
+  }
+
+  // The last message of the version that is shown now
+  const lastId = getPath(messages, chat.current_message_id).at(-1).id;
+  // 16 random bytes: impossible to guess. Updating keeps the same link.
+  const shareToken = chat.share_token || crypto.randomBytes(16).toString("base64url");
+  await Chat.setShare(id, shareToken, lastId);
+
+  res.status(200).json({ success: true, data: { shareToken } });
+};
+
+// DELETE /api/chat/chats/:id/share
+// Deletes the shared link: it stops working at once
+const unshareChat = async (req, res) => {
+  const id = parseChatId(req.params.id);
+
+  if (!id) {
+    return res.status(400).json({
+      success: false,
+      message: "Chat id must be a positive whole number.",
+    });
+  }
+
+  if (!(await Chat.findById(id))) {
+    return res.status(404).json({ success: false, message: "Chat not found." });
+  }
+
+  await Chat.setShare(id, null, null);
+  res.status(200).json({ success: true, message: "Shared link deleted." });
+};
+
+// GET /api/chat/share/:token
+// The read-only page of a shared link: the title and the messages up to the
+// message that was shared (only text and file info, nothing else about the chat)
+const SHARE_TOKEN_PATTERN = /^[A-Za-z0-9_-]{22}$/;
+
+const getSharedChat = async (req, res) => {
+  const notFound = () =>
+    res.status(404).json({ success: false, message: "Shared chat not found." });
+
+  const { token } = req.params;
+  if (!SHARE_TOKEN_PATTERN.test(token)) return notFound();
+
+  const chat = await Chat.findByShareToken(token);
+  if (!chat) return notFound();
+
+  const messages = await Conversation.findByChat(chat.id);
+  // Never show more than was shared
+  if (!messages.some((message) => message.id === chat.shared_message_id)) {
+    return notFound();
+  }
+
+  const shared = getPath(messages, chat.shared_message_id);
+  const attachmentsByMessage = await Attachment.findInfoByConversationIds(
+    shared.map((message) => message.id)
+  );
+
+  res.status(200).json({
+    success: true,
+    data: {
+      title: chat.title,
+      conversations: shared.map(({ id, role, content }) => ({
+        id,
+        role,
+        content,
+        attachments: attachmentsByMessage[id] || [],
+      })),
     },
   });
 };
@@ -718,6 +841,9 @@ module.exports = {
   getAttachment,
   getChats,
   updateChat,
+  shareChat,
+  unshareChat,
+  getSharedChat,
   getConversations,
   createConversation,
 };

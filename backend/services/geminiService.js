@@ -51,7 +51,8 @@ const isTemporaryError = (error) =>
 /**
  * Sends the request to ONE Gemini model and returns the answer text.
  */
-const askModel = async (model, contents, { thinking, deepResearch, app }) => {
+// The request body for Gemini: the rules, the conversation, and the options
+const buildBody = (contents, { thinking, deepResearch, app }) => {
   let instruction = SYSTEM_INSTRUCTION;
 
   // An app (sidebar "Apps" or "Codex") adds its own rules on top of the main ones
@@ -73,22 +74,35 @@ const askModel = async (model, contents, { thinking, deepResearch, app }) => {
     body.generationConfig = { thinkingConfig: { thinkingLevel: "high" } };
   }
 
-  const response = await axios.post(getApiUrl(model), body, {
-    headers: {
-      "Content-Type": "application/json",
-      "x-goog-api-key": process.env.GEMINI_API_KEY, // key stays on the server
-    },
-    // Thinking takes longer, a research report longer still
-    timeout: deepResearch ? 150000 : thinking ? 90000 : 45000,
+  return body;
+};
+
+// Thinking takes longer, a research report longer still
+const getTimeout = ({ thinking, deepResearch }) =>
+  deepResearch ? 150000 : thinking ? 90000 : 45000;
+
+const getHeaders = () => ({
+  "Content-Type": "application/json",
+  "x-goog-api-key": process.env.GEMINI_API_KEY, // key stays on the server
+});
+
+// The visible text of a Gemini response (internal "thinking" parts are skipped)
+const getText = (data) =>
+  (data.candidates?.[0]?.content?.parts || [])
+    .filter((part) => part.text && !part.thought)
+    .map((part) => part.text)
+    .join("");
+
+/**
+ * Sends the request to ONE Gemini model and returns the answer text.
+ */
+const askModel = async (model, contents, options) => {
+  const response = await axios.post(getApiUrl(model), buildBody(contents, options), {
+    headers: getHeaders(),
+    timeout: getTimeout(options),
   });
 
-  // Gemini's answer is inside candidates[0].content.parts
-  const parts = response.data.candidates?.[0]?.content?.parts || [];
-  const answer = parts
-    .filter((part) => part.text && !part.thought) // skip internal "thinking" parts
-    .map((part) => part.text)
-    .join("")
-    .trim();
+  const answer = getText(response.data).trim();
 
   if (!answer) {
     throw new Error("Gemini returned an empty response");
@@ -98,23 +112,71 @@ const askModel = async (model, contents, { thinking, deepResearch, app }) => {
 };
 
 /**
- * Sends the conversation history + new question to Gemini.
- * Tries the main model first; if it is busy, tries the fallback model once.
- * @param {Array<{role: string, content: string}>} history - previous messages from MySQL
- * @param {string} question - the user's new question
- * @param {object} [options]
- * @param {Array<{mimeType: string, buffer: Buffer}>} [options.files] - images/PDFs sent with the question
- * @param {boolean} [options.thinking] - reason longer before answering
- * @param {boolean} [options.deepResearch] - write a long, structured report
- * @param {{name: string, instruction: string}} [options.app] - app whose rules to add
- * @returns {Promise<string>} the AI's answer text
+ * Like askModel, but Gemini sends the answer in small pieces while writing it
+ * (Server-Sent Events). onText is called with each new piece of text.
+ * signal: lets the caller cancel the request (the user pressed Stop).
+ * Returns the whole answer.
  */
-const generateAnswer = async (
-  history,
-  question,
-  { files = [], thinking = false, deepResearch = false, app = null } = {}
-) => {
-  // Convert our messages into Gemini's format ("assistant" → "model")
+const streamModel = async (model, contents, options, onText, signal) => {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`;
+
+  const response = await axios.post(url, buildBody(contents, options), {
+    headers: getHeaders(),
+    timeout: getTimeout(options), // time until Gemini starts answering
+    responseType: "stream",
+    signal,
+  });
+
+  const stream = response.data;
+  stream.setEncoding("utf8"); // letters split between two pieces stay intact
+
+  // Each event is a line "data: {json}"; a piece may end in the middle of a line
+  let buffer = "";
+  let answer = "";
+  for await (const piece of stream) {
+    buffer += piece;
+    let lineEnd;
+    while ((lineEnd = buffer.indexOf("\n")) !== -1) {
+      const line = buffer.slice(0, lineEnd).trim();
+      buffer = buffer.slice(lineEnd + 1);
+      if (!line.startsWith("data:")) continue;
+
+      const text = getText(JSON.parse(line.slice(5)));
+      if (text) {
+        answer += text;
+        onText(text);
+      }
+    }
+  }
+
+  if (!answer.trim()) {
+    throw new Error("Gemini returned an empty response");
+  }
+
+  return answer.trim();
+};
+
+// The models the user can pick in the header. Both come from .env;
+// "flash" is the normal one, "lite" is faster and lighter.
+const getModelChoices = () =>
+  [
+    {
+      id: "flash",
+      name: "Gemini Flash",
+      description: "Great for most questions",
+      model: process.env.GEMINI_MODEL,
+    },
+    {
+      id: "lite",
+      name: "Gemini Flash-Lite",
+      description: "Fastest answers",
+      model: process.env.GEMINI_FALLBACK_MODEL,
+    },
+  ].filter((choice) => choice.model); // hide a choice whose model is not set
+
+// Our messages in Gemini's format ("assistant" → "model"), then the new
+// question with its files as base64 "inlineData"
+const buildContents = (history, question, files) => {
   const contents = history.map((message) => ({
     role: message.role === "assistant" ? "model" : "user",
     parts: [{ text: message.content }],
@@ -131,19 +193,94 @@ const generateAnswer = async (
     ],
   });
 
-  const mainModel = process.env.GEMINI_MODEL;
-  const fallbackModel = process.env.GEMINI_FALLBACK_MODEL;
+  return contents;
+};
+
+// The chosen model goes first; the other one is the fallback when it is busy
+const getModelOrder = (modelChoice) => {
+  const flash = process.env.GEMINI_MODEL;
+  const lite = process.env.GEMINI_FALLBACK_MODEL;
+  return modelChoice === "lite" && lite ? [lite, flash] : [flash, lite];
+};
+
+/**
+ * Sends the conversation history + new question to Gemini.
+ * Tries the main model first; if it is busy, tries the fallback model once.
+ * @param {Array<{role: string, content: string}>} history - previous messages from MySQL
+ * @param {string} question - the user's new question
+ * @param {object} [options]
+ * @param {Array<{mimeType: string, buffer: Buffer}>} [options.files] - images/PDFs sent with the question
+ * @param {boolean} [options.thinking] - reason longer before answering
+ * @param {boolean} [options.deepResearch] - write a long, structured report
+ * @param {{name: string, instruction: string}} [options.app] - app whose rules to add
+ * @param {string} [options.modelChoice] - "flash" (default) or "lite", from the header
+ * @returns {Promise<string>} the AI's answer text
+ */
+const generateAnswer = async (
+  history,
+  question,
+  {
+    files = [],
+    thinking = false,
+    deepResearch = false,
+    app = null,
+    modelChoice = "flash",
+  } = {}
+) => {
+  const contents = buildContents(history, question, files);
+  const [mainModel, fallbackModel] = getModelOrder(modelChoice);
+  const options = { thinking, deepResearch, app };
 
   try {
-    return await askModel(mainModel, contents, { thinking, deepResearch, app });
+    return await askModel(mainModel, contents, options);
   } catch (error) {
     // Only switch models for temporary problems, not for e.g. an invalid API key
     if (!fallbackModel || !isTemporaryError(error)) {
       throw error;
     }
     console.warn(`${mainModel} is busy, trying fallback model ${fallbackModel}`);
-    return await askModel(fallbackModel, contents, { thinking, deepResearch, app });
+    return await askModel(fallbackModel, contents, options);
   }
 };
 
-module.exports = { generateAnswer };
+/**
+ * Streaming version of generateAnswer, for the answer to appear word by word.
+ * Same options, plus onText (called with each new piece) and signal (Stop).
+ * If the chosen model is busy before it has written anything, the other
+ * model is tried; once text has been sent, the answer cannot switch models.
+ */
+const streamAnswer = async (
+  history,
+  question,
+  {
+    files = [],
+    thinking = false,
+    deepResearch = false,
+    app = null,
+    modelChoice = "flash",
+    onText,
+    signal,
+  } = {}
+) => {
+  const contents = buildContents(history, question, files);
+  const [mainModel, fallbackModel] = getModelOrder(modelChoice);
+  const options = { thinking, deepResearch, app };
+
+  let hasText = false;
+  const handleText = (text) => {
+    hasText = true;
+    onText(text);
+  };
+
+  try {
+    return await streamModel(mainModel, contents, options, handleText, signal);
+  } catch (error) {
+    if (hasText || signal?.aborted || !fallbackModel || !isTemporaryError(error)) {
+      throw error;
+    }
+    console.warn(`${mainModel} is busy, trying fallback model ${fallbackModel}`);
+    return await streamModel(fallbackModel, contents, options, handleText, signal);
+  }
+};
+
+module.exports = { generateAnswer, streamAnswer, getModelChoices };

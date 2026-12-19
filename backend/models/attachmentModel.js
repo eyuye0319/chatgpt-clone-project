@@ -70,4 +70,24 @@ const findImages = async (limit = 200) => {
   }));
 };
 
-module.exports = { createMany, findInfoByConversationIds, findById, findImages };
+// The files of one message, with their bytes, to send them to Gemini again
+// ("Regenerate"). Returns [{ mimeType, buffer }]
+const findFilesByConversationId = async (conversationId) => {
+  const [rows] = await db.query(
+    "SELECT name, mime_type, data FROM attachments WHERE conversation_id = ? ORDER BY id ASC",
+    [conversationId]
+  );
+  return rows.map((row) => ({
+    name: row.name,
+    mimeType: row.mime_type,
+    buffer: row.data,
+  }));
+};
+
+module.exports = {
+  createMany,
+  findInfoByConversationIds,
+  findById,
+  findImages,
+  findFilesByConversationId,
+};

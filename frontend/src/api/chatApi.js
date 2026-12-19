@@ -55,6 +55,7 @@ export const getConversations = async chatId => {
 // options.deepResearch: true → the AI writes a long, structured report
 // options.projectId: start the new chat inside this project
 // options.appId: start the new chat with an app (e.g. "sql-helper" or "codex")
+// options.model: "flash" or "lite" (the header's model picker)
 // returns { chat, userConversation, assistantConversation }
 export const sendQuestion = async (
   question,
@@ -65,6 +66,7 @@ export const sendQuestion = async (
     deepResearch = false,
     projectId = null,
     appId = null,
+    model = 'flash',
   } = {},
 ) => {
   const response = await axios.post(`${API_BASE_URL}/chat/conversations`, {
@@ -75,6 +77,7 @@ export const sendQuestion = async (
     deepResearch,
     projectId,
     appId,
+    model,
   });
   return response.data.data;
 };
@@ -84,6 +87,102 @@ export const sendQuestion = async (
 export const getImages = async () => {
   const response = await axios.get(`${API_BASE_URL}/chat/images`);
   return response.data.data.images;
+};
+
+// POST /api/chat/conversations/stream: the same request as sendQuestion, but
+// the answer arrives in pieces while the AI writes it (word by word).
+// axios cannot read a response while it is still arriving, so this uses fetch.
+// handlers.onStart({ chat, userConversation }): the question is saved
+// handlers.onText(text): the next piece of the answer
+// handlers.signal: an AbortSignal; aborting it is the "Stop" button
+// Returns { assistantConversation } when the answer is complete.
+// Errors have a userMessage that is safe to show.
+export const streamQuestion = async (
+  question,
+  chatId = null,
+  {
+    attachments = [],
+    thinking = false,
+    deepResearch = false,
+    projectId = null,
+    appId = null,
+    model = 'flash',
+    editMessageId = null, // "Edit": replace this question and what follows
+  } = {},
+  { onStart, onText, signal } = {},
+) => {
+  const response = await fetch(`${API_BASE_URL}/chat/conversations/stream`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      question,
+      chatId,
+      attachments,
+      thinking,
+      deepResearch,
+      projectId,
+      appId,
+      model,
+      editMessageId,
+    }),
+    signal,
+  });
+
+  // A bad request (e.g. too long) gets a normal JSON error instead of a stream
+  if (!response.ok) {
+    const error = new Error(`HTTP ${response.status}`);
+    error.userMessage = (await response.json().catch(() => null))?.message;
+    throw error;
+  }
+
+  // The answer is NDJSON: one JSON event per line, and a piece of the
+  // response may end in the middle of a line
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let result = null;
+
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+
+    let lineEnd;
+    while ((lineEnd = buffer.indexOf('\n')) !== -1) {
+      const line = buffer.slice(0, lineEnd).trim();
+      buffer = buffer.slice(lineEnd + 1);
+      if (!line) continue;
+
+      const event = JSON.parse(line);
+      if (event.type === 'start') onStart?.(event);
+      else if (event.type === 'text') onText?.(event.text);
+      else if (event.type === 'done') result = event;
+      else if (event.type === 'error') {
+        const error = new Error(event.message);
+        error.userMessage = event.message;
+        error.chatRemoved = event.chatRemoved; // a new chat was undone
+        throw error;
+      }
+    }
+  }
+
+  if (!result) throw new Error('The answer stopped unexpectedly.');
+  return result;
+};
+
+// POST /api/chat/chats/5/regenerate → a new version of the chat's last answer
+export const regenerateAnswer = async (chatId, model = 'flash') => {
+  const response = await axios.post(
+    `${API_BASE_URL}/chat/chats/${chatId}/regenerate`,
+    { model },
+  );
+  return response.data.data.assistantConversation;
+};
+
+// GET /api/chat/models → [{ id, name, description, model }] for the header picker
+export const getModels = async () => {
+  const response = await axios.get(`${API_BASE_URL}/chat/models`);
+  return response.data.data.models;
 };
 
 // GET /api/chat/apps → [{ id, name, description, icon, starter }]

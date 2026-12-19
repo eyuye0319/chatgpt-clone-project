@@ -6,11 +6,13 @@ import {
   getApps,
   getChats,
   getConversations,
+  getModels,
   getProjects,
   moveChatToProject,
+  regenerateAnswer,
   renameChat,
   renameProject,
-  sendQuestion,
+  streamQuestion,
 } from './api/chatApi';
 import Sidebar from './components/Sidebar/Sidebar';
 import ChatHeader from './components/ChatHeader/ChatHeader';
@@ -21,6 +23,9 @@ import ProjectView from './components/ProjectView/ProjectView';
 import AppsPage from './components/AppsPage/AppsPage';
 import CodexPage from './components/CodexPage/CodexPage';
 import './App.css';
+
+// Shown (and saved by the backend) when Stop is pressed before any text arrived
+const STOPPED_NOTE = '*Stopped before an answer was written.*';
 
 function App() {
   const [chats, setChats] = useState([]); // list shown in the sidebar
@@ -36,10 +41,17 @@ function App() {
   const [activeProjectId, setActiveProjectId] = useState(null); // for view 'project'
   const [deepResearch, setDeepResearch] = useState(false); // for the next question
   const [loadingText, setLoadingText] = useState(''); // shown while waiting
+  // Remembered in the browser (localStorage), like ChatGPT does
+  const [isSidebarOpen, setIsSidebarOpen] = useState(
+    () => localStorage.getItem('sidebarOpen') !== 'false',
+  );
+  const [models, setModels] = useState(null); // header model picker
+  const [modelId, setModelId] = useState(() => localStorage.getItem('model') || 'flash');
   const messagesEndRef = useRef(null);
   // The chat the user opened last. A slow request for an older chat
   // must not overwrite the messages of the chat opened after it.
   const latestChatRef = useRef(null);
+  const stopRef = useRef(null); // AbortController of the answer being written
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -94,6 +106,34 @@ function App() {
         if (!cancelled) setProjects(list);
       })
       .catch(error => console.error('Error loading projects:', error));
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem('sidebarOpen', String(isSidebarOpen));
+  }, [isSidebarOpen]);
+
+  useEffect(() => {
+    localStorage.setItem('model', modelId);
+  }, [modelId]);
+
+  // Models for the header picker. A remembered model that no longer
+  // exists falls back to the first one.
+  useEffect(() => {
+    let cancelled = false;
+
+    getModels()
+      .then(list => {
+        if (cancelled) return;
+        setModels(list);
+        setModelId(current =>
+          list.some(model => model.id === current) ? current : list[0]?.id || 'flash',
+        );
+      })
+      .catch(error => console.error('Error loading models:', error));
 
     return () => {
       cancelled = true;
@@ -292,18 +332,29 @@ function App() {
   }, [conversations, isLoading, view]);
 
   // options from the "+" menu: { attachments: [{name, mimeType, data, previewUrl}], thinking }
+  // editMessageId: "Edit" on a saved question; the new question replaces it
+  // and everything after it (its files are kept by the backend)
   const handleSendMessage = async (
     question,
-    { attachments = [], thinking = false, appId: requestedAppId = null } = {},
+    {
+      attachments = [],
+      thinking = false,
+      appId: requestedAppId = null,
+      editMessageId = null,
+    } = {},
   ) => {
     // An app only applies when a new chat starts; an existing chat keeps its own
     const appId = activeChatId ? null : requestedAppId || activeAppId;
     setActiveAppId(null);
     // Typed on a project's page → the new chat is created inside that project
     const projectId = view === 'project' ? activeProjectId : null;
-    // Deep research is used for this one question, then turned off (like ChatGPT)
-    const research = deepResearch;
-    setDeepResearch(false);
+    // Deep research is used for this one question, then turned off (like ChatGPT).
+    // An edit is not a new question, so it leaves the Deep research choice alone.
+    const research = editMessageId ? false : deepResearch;
+    if (!editMessageId) setDeepResearch(false);
+    const editedMessage = editMessageId
+      ? conversations.find(msg => msg.id === editMessageId)
+      : null;
     setView('chat');
     setLoadingText(research ? 'Researching... a report can take a minute.' : '');
 
@@ -312,20 +363,45 @@ function App() {
       id: Date.now(),
       role: 'user',
       content: question,
-      attachments: attachments.map((file, index) => ({
-        id: `temp-${index}`,
-        name: file.name,
-        mimeType: file.mimeType,
-        previewUrl: file.previewUrl,
-      })),
+      isTemp: true, // not saved yet: no Edit button
+      // an edited question keeps its saved files
+      attachments: editedMessage
+        ? editedMessage.attachments || []
+        : attachments.map((file, index) => ({
+            id: `temp-${index}`,
+            name: file.name,
+            mimeType: file.mimeType,
+            previewUrl: file.previewUrl,
+          })),
     };
-    setConversations(prev => [...prev, tempUserMessage]);
+    // An edit replaces the edited question and everything after it
+    setConversations(prev => {
+      const editIndex = editMessageId
+        ? prev.findIndex(msg => msg.id === editMessageId)
+        : -1;
+      const kept = editIndex >= 0 ? prev.slice(0, editIndex) : prev;
+      return [...kept, tempUserMessage];
+    });
     setIsLoading(true);
+
+    // The answer arrives word by word into this placeholder message
+    const streamingId = `streaming-${Date.now()}`;
+    const controller = new AbortController(); // the Stop button aborts it
+    stopRef.current = controller;
+
+    // Refresh Recents (shows a new chat / moves this chat to the top).
+    // Not awaited: if this fails, the answer is still shown normally.
+    const refreshChats = () =>
+      getChats()
+        .then(setChats)
+        .catch(error => console.error('Error refreshing chats:', error));
 
     try {
       // activeChatId null → the backend creates a new chat for this question
-      const { chat, userConversation, assistantConversation } =
-        await sendQuestion(question, activeChatId, {
+      const { assistantConversation } = await streamQuestion(
+        question,
+        activeChatId,
+        {
           // only what the backend needs (not the local preview link)
           attachments: attachments.map(({ name, mimeType, data }) => ({
             name,
@@ -336,38 +412,150 @@ function App() {
           deepResearch: research,
           projectId,
           appId,
-        });
-      // Replace temp message with real ones
-      setConversations(prev => {
-        const filtered = prev.filter(msg => msg.id !== tempUserMessage.id);
-        return [...filtered, userConversation, assistantConversation];
-      });
-      // The saved files are now loaded from the server: free the local previews
-      attachments.forEach(file => URL.revokeObjectURL(file.previewUrl));
-      // A new chat now has an id; keep it open for the next question
-      latestChatRef.current = chat.id;
-      setActiveChatId(chat.id);
-      // Refresh Recents: shows the new chat / moves this chat to the top.
-      // Not awaited: if this fails, the answer is still shown normally.
-      getChats()
-        .then(setChats)
-        .catch(error => console.error('Error refreshing chats:', error));
+          model: modelId,
+          editMessageId,
+        },
+        {
+          signal: controller.signal,
+          // The question is saved: show the saved version and an empty answer
+          onStart: ({ chat, userConversation }) => {
+            latestChatRef.current = chat.id; // a new chat now has an id
+            setActiveChatId(chat.id);
+            setConversations(prev => [
+              ...prev.filter(msg => msg.id !== tempUserMessage.id),
+              userConversation,
+              { id: streamingId, role: 'assistant', content: '', isStreaming: true },
+            ]);
+            // The saved files are loaded from the server: free the local previews
+            attachments.forEach(file => URL.revokeObjectURL(file.previewUrl));
+            refreshChats();
+          },
+          onText: text => {
+            setConversations(prev =>
+              prev.map(msg =>
+                msg.id === streamingId ? { ...msg, content: msg.content + text } : msg,
+              ),
+            );
+          },
+        },
+      );
+
+      // Finished: the placeholder becomes the saved answer
+      setConversations(prev =>
+        prev.map(msg => (msg.id === streamingId ? assistantConversation : msg)),
+      );
     } catch (error) {
+      if (controller.signal.aborted) {
+        // Stopped: keep what was written for now
+        setConversations(prev =>
+          prev.map(msg =>
+            msg.id === streamingId
+              ? { ...msg, isStreaming: false, content: msg.content.trim() || STOPPED_NOTE }
+              : msg,
+          ),
+        );
+        // Words already on the way when Stop was pressed are saved by the
+        // server but never shown here, so load the saved chat a moment later
+        // (the screen then matches what a page reload would show).
+        const stoppedChatId = latestChatRef.current;
+        if (stoppedChatId) {
+          setTimeout(() => {
+            getConversations(stoppedChatId)
+              .then(messages => {
+                if (latestChatRef.current === stoppedChatId) {
+                  setConversations(messages);
+                }
+              })
+              .catch(error => console.error('Error reloading chat:', error));
+          }, 1000);
+        }
+        return;
+      }
+
       console.error('Error posting conversation:', error);
 
-      // Extract error message from backend response or use a realistic fallback
+      // A safe message from the backend, or a general one (e.g. backend stopped)
       const errorMessage =
-        error.response?.data?.message ||
-        'There was an error generating a response.';
+        error.userMessage || 'There was an error generating a response.';
 
-      // Add error message to chat
-      const errorConversation = {
-        id: Date.now() + 1,
-        role: 'assistant',
-        content: errorMessage,
-      };
+      // A failed edit leaves the chat as it was: show the saved messages again
+      if (editMessageId && activeChatId) {
+        const chatId = activeChatId;
+        getConversations(chatId)
+          .then(messages => {
+            if (latestChatRef.current === chatId) setConversations(messages);
+          })
+          .catch(reloadError => console.error('Error reloading chat:', reloadError));
+        alert(error.userMessage || 'Could not edit the message. Please try again.');
+        return;
+      }
 
-      setConversations(prev => [...prev, errorConversation]);
+      // The backend undid a new chat, so the screen is a new chat again
+      if (error.chatRemoved) {
+        latestChatRef.current = null;
+        setActiveChatId(null);
+        refreshChats();
+      }
+
+      setConversations(prev => [
+        ...prev.filter(msg => msg.id !== streamingId),
+        {
+          id: Date.now() + 1,
+          role: 'assistant',
+          content: errorMessage,
+          isError: true, // not saved: no Copy / Regenerate buttons
+        },
+      ]);
+    } finally {
+      stopRef.current = null;
+      setIsLoading(false);
+      refreshChats(); // e.g. the chat moved to the top of Recents
+    }
+  };
+
+  // Stop button: cancel the answer that is being written
+  const handleStop = () => {
+    stopRef.current?.abort();
+  };
+
+  // "Edit" on a saved question: send the new text in its place
+  const handleEditMessage = (messageId, text) => {
+    if (isLoading) return;
+    handleSendMessage(text, { editMessageId: messageId });
+  };
+
+  // "Regenerate" under the last answer: ask again and replace that answer
+  const handleRegenerate = async () => {
+    if (isLoading || !activeChatId) return;
+    const chatId = activeChatId;
+    const previousAnswer = conversations[conversations.length - 1];
+
+    // Hide the old answer while the new one is being written
+    setConversations(prev => prev.slice(0, -1));
+    setLoadingText('');
+    setIsLoading(true);
+
+    try {
+      const answer = await regenerateAnswer(chatId, modelId);
+      if (latestChatRef.current === chatId) {
+        setConversations(prev => [...prev, answer]);
+      }
+    } catch (error) {
+      console.error('Error regenerating answer:', error);
+      // Keep the old answer and explain what went wrong
+      if (latestChatRef.current === chatId) {
+        setConversations(prev => [
+          ...prev,
+          previousAnswer,
+          {
+            id: Date.now(),
+            role: 'assistant',
+            content:
+              error.response?.data?.message || 'Could not regenerate the answer.',
+            isError: true,
+          },
+        ]);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -380,30 +568,40 @@ function App() {
 
   return (
     <div className='app'>
-      <Sidebar
-        chats={chats}
-        activeChatId={activeChatId}
-        onSelectChat={handleSelectChat}
-        onNewChat={handleNewChat}
-        onRenameChat={handleRenameChat}
-        onDeleteChat={handleDeleteChat}
-        onMoveChat={handleMoveChat}
-        activeView={view}
-        onOpenImages={handleOpenImages}
-        onStartDeepResearch={handleStartDeepResearch}
-        onOpenApps={handleOpenApps}
-        onOpenCodex={handleOpenCodex}
-        projects={projects}
-        activeProjectId={activeProjectId}
-        onOpenProject={handleOpenProject}
-        onCreateProject={handleCreateProject}
-        onRenameProject={handleRenameProject}
-        onDeleteProject={handleDeleteProject}
-        isBusy={isLoading}
-      />
+      {isSidebarOpen && (
+        <Sidebar
+          chats={chats}
+          activeChatId={activeChatId}
+          onSelectChat={handleSelectChat}
+          onNewChat={handleNewChat}
+          onRenameChat={handleRenameChat}
+          onDeleteChat={handleDeleteChat}
+          onMoveChat={handleMoveChat}
+          activeView={view}
+          onOpenImages={handleOpenImages}
+          onStartDeepResearch={handleStartDeepResearch}
+          onOpenApps={handleOpenApps}
+          onOpenCodex={handleOpenCodex}
+          projects={projects}
+          activeProjectId={activeProjectId}
+          onOpenProject={handleOpenProject}
+          onCreateProject={handleCreateProject}
+          onRenameProject={handleRenameProject}
+          onDeleteProject={handleDeleteProject}
+          onCloseSidebar={() => setIsSidebarOpen(false)}
+          isBusy={isLoading}
+        />
+      )}
 
       <main className='chat'>
-        <ChatHeader />
+        <ChatHeader
+          models={models}
+          modelId={modelId}
+          onModelChange={setModelId}
+          isSidebarOpen={isSidebarOpen}
+          onOpenSidebar={() => setIsSidebarOpen(true)}
+          onNewChat={handleNewChat}
+        />
 
         {view === 'apps' ? (
           <AppsPage apps={apps} hasError={appsError} onStartApp={handleStartApp} />
@@ -426,6 +624,7 @@ function App() {
             <ChatInput
               handleSendMessage={handleSendMessage}
               isLoading={isLoading}
+              onStop={handleStop}
               deepResearch={deepResearch}
               onDeepResearchChange={setDeepResearch}
               placeholder={`New chat in ${activeProject.name}`}
@@ -440,11 +639,14 @@ function App() {
               loadingText={loadingText}
               emptyTitle={pendingApp?.name}
               emptyText={pendingApp?.description}
+              onRegenerate={activeChatId ? handleRegenerate : undefined}
+              onEdit={activeChatId ? handleEditMessage : undefined}
             />
 
             <ChatInput
               handleSendMessage={handleSendMessage}
               isLoading={isLoading}
+              onStop={handleStop}
               deepResearch={deepResearch}
               onDeepResearchChange={setDeepResearch}
               appName={pendingApp?.name}

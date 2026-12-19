@@ -171,6 +171,40 @@ check "POST with unknown app" 400 \
   -H "Content-Type: application/json" \
   -d '{"question":"What is Git?","appId":"spotify"}'
 
+check "GET models" 200 \
+  "$BASE_URL/api/chat/models"
+
+check "POST with unknown model" 400 \
+  -X POST "$BASE_URL/api/chat/conversations" \
+  -H "Content-Type: application/json" \
+  -d '{"question":"What is Git?","model":"gpt-5"}'
+
+check "Regenerate in unknown chat" 404 \
+  -X POST "$BASE_URL/api/chat/chats/999999/regenerate"
+
+check "Regenerate with invalid id" 400 \
+  -X POST "$BASE_URL/api/chat/chats/abc/regenerate"
+
+check "Stream with empty question" 400 \
+  -X POST "$BASE_URL/api/chat/conversations/stream" \
+  -H "Content-Type: application/json" \
+  -d '{"question":""}'
+
+check_body "Stream sends the answer and a done event" '"type":"done"' \
+  -X POST "$BASE_URL/api/chat/conversations/stream" \
+  -H "Content-Type: application/json" \
+  -d '{"question":"Say hello in one short sentence."}'
+
+check "Edit without chatId" 400 \
+  -X POST "$BASE_URL/api/chat/conversations/stream" \
+  -H "Content-Type: application/json" \
+  -d '{"question":"What is Git?","editMessageId":1}'
+
+check "Edit with invalid editMessageId" 400 \
+  -X POST "$BASE_URL/api/chat/conversations/stream" \
+  -H "Content-Type: application/json" \
+  -d '{"question":"What is Git?","editMessageId":"abc"}'
+
 check "GET unknown attachment" 404 \
   "$BASE_URL/api/chat/attachments/999999"
 

@@ -1,7 +1,9 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Plus,
   Mic,
+  MicOff,
+  Square,
   ArrowUp,
   Brain,
   Microscope,
@@ -16,6 +18,14 @@ import styles from './ChatInput.module.css';
 const ALLOWED_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'application/pdf'];
 const MAX_FILES = 3;
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
+
+// Voice typing uses the browser's speech recognition (Chrome and Edge have it)
+const SpeechRecognition =
+  typeof window !== 'undefined'
+    ? window.SpeechRecognition || window.webkitSpeechRecognition
+    : undefined;
+
+const MAX_INPUT_HEIGHT = 200; // px; after that the box scrolls
 
 // Read a file from the computer as base64 text (what the backend expects)
 const readAsBase64 = file =>
@@ -38,46 +48,96 @@ export default function ChatInput({
   placeholder = 'Ask anything',
   appName,
   onClearApp,
+  onStop, // while an answer is being written: the Stop button cancels it
 }) {
   const [input, setInput] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
   const [files, setFiles] = useState([]); // [{ name, mimeType, data, previewUrl }]
   const [thinking, setThinking] = useState(false);
-  const [fileError, setFileError] = useState('');
+  const [notice, setNotice] = useState(''); // file or microphone problems
+  const [isListening, setIsListening] = useState(false);
   const fileInputRef = useRef(null);
   const plusButtonRef = useRef(null);
+  const textareaRef = useRef(null);
+  const recognitionRef = useRef(null);
+
+  // The box grows with the text (Shift+Enter adds lines), up to MAX_INPUT_HEIGHT
+  useEffect(() => {
+    const box = textareaRef.current;
+    if (!box) return;
+    box.style.height = 'auto';
+    box.style.height = `${Math.min(box.scrollHeight, MAX_INPUT_HEIGHT)}px`;
+  }, [input]);
+
+  // Stop the microphone if the input disappears (e.g. another page opens)
+  useEffect(() => () => recognitionRef.current?.abort(), []);
+
+  // Microphone button: speak and the words appear in the box
+  const toggleListening = () => {
+    if (isListening) {
+      recognitionRef.current?.stop();
+      return;
+    }
+
+    const recognition = new SpeechRecognition();
+    recognition.lang = navigator.language || 'en-US';
+    recognition.interimResults = true; // show words while still speaking
+    recognition.continuous = true;
+
+    const textBefore = input.trim() ? `${input.trimEnd()} ` : '';
+    recognition.onresult = event => {
+      const spoken = Array.from(event.results)
+        .map(result => result[0].transcript)
+        .join('');
+      setInput(textBefore + spoken);
+    };
+    recognition.onerror = event => {
+      setNotice(
+        event.error === 'not-allowed'
+          ? 'Microphone access is blocked. Allow it in the browser address bar.'
+          : `Voice typing stopped (${event.error}).`,
+      );
+    };
+    recognition.onend = () => setIsListening(false);
+
+    recognitionRef.current = recognition;
+    setNotice('');
+    setIsListening(true);
+    recognition.start();
+  };
 
   const closeMenu = useCallback(() => setMenuOpen(false), []);
 
   const handleSubmit = e => {
     e.preventDefault();
     if (!input.trim() || isLoading) return;
+    recognitionRef.current?.stop();
 
     // The preview URLs now belong to the sent message (App frees them later)
     handleSendMessage(input.trim(), { attachments: files, thinking });
     setInput('');
     setFiles([]);
-    setFileError('');
+    setNotice('');
   };
 
   const handleFilesChosen = async e => {
     const chosen = Array.from(e.target.files);
     e.target.value = ''; // allow choosing the same file again later
-    setFileError('');
+    setNotice('');
 
     if (files.length + chosen.length > MAX_FILES) {
-      setFileError(`You can attach up to ${MAX_FILES} files.`);
+      setNotice(`You can attach up to ${MAX_FILES} files.`);
       return;
     }
 
     const added = [];
     for (const file of chosen) {
       if (!ALLOWED_TYPES.includes(file.type)) {
-        setFileError(`${file.name}: only PNG, JPEG, WebP images and PDF files.`);
+        setNotice(`${file.name}: only PNG, JPEG, WebP images and PDF files.`);
         return;
       }
       if (file.size > MAX_FILE_BYTES) {
-        setFileError(`${file.name}: file is larger than 5 MB.`);
+        setNotice(`${file.name}: file is larger than 5 MB.`);
         return;
       }
       added.push({
@@ -207,8 +267,9 @@ export default function ChatInput({
             </button>
           )}
 
-          <input
-            type='text'
+          <textarea
+            ref={textareaRef}
+            rows={1}
             className={styles.input}
             placeholder={
               deepResearch
@@ -219,27 +280,52 @@ export default function ChatInput({
             }
             value={input}
             onChange={e => setInput(e.target.value)}
+            onKeyDown={e => {
+              // Enter sends, Shift+Enter makes a new line (not while typing
+              // accented letters with an input method)
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                handleSubmit(e);
+              }
+            }}
             disabled={isLoading}
           />
-          {input.trim() ? (
+
+          <button
+            type='button'
+            className={`${styles.icon} ${isListening ? styles.listening : ''}`}
+            title={
+              !SpeechRecognition
+                ? 'Voice typing needs Chrome or Edge'
+                : isListening
+                  ? 'Stop voice typing'
+                  : 'Voice typing'
+            }
+            onClick={toggleListening}
+            disabled={!SpeechRecognition || isLoading}
+          >
+            {isListening ? <MicOff size={20} /> : <Mic size={20} />}
+          </button>
+
+          {isLoading && onStop ? (
             <button
-              type='submit'
+              type='button'
               className={styles.submitBtn}
-              disabled={isLoading}
+              title='Stop'
+              onClick={onStop}
             >
-              <ArrowUp size={18} />
+              <Square size={12} fill='currentColor' />
             </button>
           ) : (
-            <>
-              <div className={styles.icon}>
-                <Mic size={20} />
-              </div>
-            </>
+            input.trim() && (
+              <button type='submit' className={styles.submitBtn} title='Send'>
+                <ArrowUp size={18} />
+              </button>
+            )
           )}
         </div>
       </form>
 
-      {fileError && <p className={styles.fileError}>{fileError}</p>}
+      {notice && <p className={styles.notice}>{notice}</p>}
     </div>
   );
 }

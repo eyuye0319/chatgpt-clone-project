@@ -155,8 +155,10 @@ Sends a question to the AI, saves the question and the answer, and returns both.
 | `attachments` | array | Optional, up to 3 files: `[{ "name": "error.png", "mimeType": "image/png", "data": "<base64>" }]`. PNG, JPEG, WebP or PDF, max 5 MB each. |
 | `thinking` | boolean | Optional. `true` makes the model think longer before answering ("Thinking" in the + menu). |
 | `deepResearch` | boolean | Optional. `true` asks for a long, structured research report ("Deep research" in the sidebar or the + menu). Always thinks; no web search. |
+| `model` | string | Optional. `"flash"` (default) or `"lite"`: the model picked in the header (see `GET /chat/models`). The other model is the fallback when the chosen one is busy. `400 Unknown model.` for any other value. |
 | `appId` | string | Optional. Only used when a new chat is created: the chat starts with this app (an id from `GET /chat/apps`, or `"codex"` for the Codex page) and keeps it for all follow-up questions. `400 Unknown app.` for any other value. |
 | `projectId` | number | Optional. Only used when a new chat is created (no `chatId`): the chat is created inside this project. `404` if the project does not exist. |
+| `editMessageId` | number | Optional. **Edit** a question already sent: the id of a user message in this chat (`chatId` is required). The new question is answered using only the messages before it, then the edited question and everything after it are deleted. If no new `attachments` are sent, the edited question's files are kept. If the AI fails, nothing is deleted. `404` if the message is not a question in this chat. |
 
 Only the history of the same chat is sent to Gemini as context, so separate chats do not mix. Files are sent to Gemini with the question they belong to, and saved in MySQL. In the response and in GET, each user message has an `attachments` list of `{ id, name, mimeType }` (no file bytes).
 
@@ -190,6 +192,30 @@ Off-topic questions also return `201`; the assistant's `content` is the polite r
 
 ---
 
+## POST `/chat/conversations/stream`
+
+Same request body as `POST /chat/conversations`, but the answer is sent **piece by piece** while Gemini writes it. The app uses this route so answers appear word by word.
+
+If the request is invalid (missing question, unknown chat, …) the response is the normal JSON error (`400`/`404`). Otherwise the response is `200` with `Content-Type: application/x-ndjson`: one JSON object per line.
+
+```text
+{"type":"start","chat":{"id":2,"title":"..."},"userConversation":{"id":19,"role":"user","content":"..."}}
+{"type":"text","text":"A **closure** is"}
+{"type":"text","text":" a function that..."}
+{"type":"done","assistantConversation":{"id":20,"role":"assistant","content":"A **closure** is a function that..."}}
+```
+
+| Event   | When |
+| ------- | ---- |
+| `start` | The question is saved. `chat` is the existing chat or the new one. |
+| `text`  | The next piece of the answer. Add it to the end of the answer. |
+| `done`  | The answer is finished and saved. |
+| `error` | Gemini failed. `message` is a safe text for the user. The question is removed again; `chatRemoved: true` means the new chat was removed too. |
+
+**Stop:** when the client closes the connection (the Stop button aborts the `fetch`), the server stops Gemini and saves the part already written. If nothing was written yet, it saves *"Stopped before an answer was written."*
+
+---
+
 ## GET `/chat/attachments/:id`
 
 Returns a saved file itself (not JSON), with its original `Content-Type`. The frontend uses this URL in `<img src>` for images and as a link for PDFs.
@@ -215,6 +241,41 @@ Lists every **image** attached in any chat (PDFs are left out), newest first, at
         "chatId": 11,
         "chatTitle": "What does this error mean?"
       }
+    ]
+  }
+}
+```
+
+---
+
+## POST `/chat/chats/:id/regenerate`
+
+**Regenerate** under the last answer. Asks the AI again for the chat's last answer and **replaces** it (no new message is added). The same question, its attached files, the chat's app and the earlier messages are used. Optional body: `{ "model": "lite" }`.
+
+```json
+{
+  "success": true,
+  "data": {
+    "assistantConversation": { "id": 80, "role": "assistant", "content": "..." }
+  }
+}
+```
+
+Errors: `400` for an invalid id or model, or when the chat has no answer yet; `404` when the chat does not exist; `502` when the AI is not available (the old answer is kept).
+
+---
+
+## GET `/chat/models`
+
+The models for the header picker. Both model names come from `.env` (`GEMINI_MODEL` and `GEMINI_FALLBACK_MODEL`).
+
+```json
+{
+  "success": true,
+  "data": {
+    "models": [
+      { "id": "flash", "name": "Gemini Flash", "description": "Great for most questions", "model": "gemini-3.5-flash" },
+      { "id": "lite", "name": "Gemini Flash-Lite", "description": "Fastest answers", "model": "gemini-3.5-flash-lite" }
     ]
   }
 }

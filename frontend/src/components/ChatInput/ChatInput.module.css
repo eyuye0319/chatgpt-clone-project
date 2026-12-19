@@ -14,10 +14,17 @@
   padding: 8px 16px;
 }
 
-/* The line with "+", the text field and the send button */
+/* The line with "+", the text field and the send button.
+   Buttons stay at the bottom when the text grows to several lines. */
 .row {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.row > button,
+.row > .plusWrapper {
+  margin-bottom: 4px;
 }
 
 .plusWrapper {
@@ -119,7 +126,7 @@ button.icon:disabled {
   cursor: pointer;
 }
 
-.fileError {
+.notice {
   margin-top: 8px;
   padding-left: 16px;
   font-size: 13px;
@@ -132,9 +139,20 @@ button.icon:disabled {
   border: none;
   color: var(--text-primary);
   font-size: 16px;
-  padding: 12px;
+  line-height: 1.5;
+  padding: 10px 12px;
   outline: none;
   font-family: inherit;
+  resize: none; /* the height follows the text instead */
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+/* Microphone while listening */
+.listening,
+button.listening:hover:not(:disabled) {
+  background-color: rgba(239, 68, 68, 0.15);
+  color: #f87171;
 }
 
 .input::placeholder {

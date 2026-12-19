@@ -6,9 +6,45 @@ All responses are JSON and include a `success` field. Errors also include a `mes
 
 ---
 
-## GET `/chat/conversations`
+## GET `/chat/chats`
 
-Returns every saved message, oldest first. The frontend calls this when the page loads to show previous conversations.
+Returns all chats, most recently used first. The sidebar shows them under **Recents**.
+
+### Response `200 OK`
+
+```json
+{
+  "success": true,
+  "data": {
+    "chats": [
+      {
+        "id": 3,
+        "title": "What is SQL injection?",
+        "created_at": "2026-12-19T14:53:09.000Z",
+        "updated_at": "2026-12-19T14:53:09.000Z"
+      },
+      {
+        "id": 2,
+        "title": "What is a closure in JavaScript?",
+        "created_at": "2026-12-19T14:51:36.000Z",
+        "updated_at": "2026-12-19T14:52:10.000Z"
+      }
+    ]
+  }
+}
+```
+
+A chat's `title` is its first question, shortened to 50 characters. `updated_at` changes every time a question is added, which moves the chat to the top.
+
+---
+
+## GET `/chat/conversations?chatId=2`
+
+Returns the messages of one chat, oldest first. The frontend calls this when the page loads (for the most recent chat) and when a chat is clicked in the sidebar.
+
+| Query     | Required | Description                                                  |
+| --------- | -------- | ------------------------------------------------------------ |
+| `chatId`  | No       | Positive whole number. Without it, all messages of all chats are returned. |
 
 ### Response `200 OK`
 
@@ -51,13 +87,17 @@ Sends a question to the AI, saves the question and the answer, and returns both.
 
 ```json
 {
-  "question": "What is a closure in JavaScript?"
+  "question": "What is a closure in JavaScript?",
+  "chatId": 2
 }
 ```
 
-| Field      | Type   | Rules                                  |
-| ---------- | ------ | -------------------------------------- |
-| `question` | string | Required, not empty, max 4000 characters |
+| Field      | Type   | Rules                                                         |
+| ---------- | ------ | ------------------------------------------------------------- |
+| `question` | string | Required, not empty, max 4000 characters                      |
+| `chatId`   | number | Optional. Adds the question to this chat. Without it (or `null`), a **new chat** is created, titled after the question. |
+
+Only the history of the same chat is sent to Gemini as context, so separate chats do not mix.
 
 ### Response `201 Created`
 
@@ -65,6 +105,10 @@ Sends a question to the AI, saves the question and the answer, and returns both.
 {
   "success": true,
   "data": {
+    "chat": {
+      "id": 2,
+      "title": "What is a closure in JavaScript?"
+    },
     "userConversation": {
       "id": 19,
       "role": "user",
@@ -79,6 +123,8 @@ Sends a question to the AI, saves the question and the answer, and returns both.
 }
 ```
 
+`chat` is the chat the messages were saved in: the existing one, or the new one. The frontend keeps that chat open for the next question.
+
 Off-topic questions also return `201`; the assistant's `content` is the polite rejection message.
 
 ---
@@ -92,6 +138,8 @@ Off-topic questions also return `201`; the assistant's `content` is the polite r
 | 400    | `question` is empty or only spaces     | `Question cannot be empty.`                                        |
 | 400    | `question` longer than 4000 characters | `Question is too long (maximum 4000 characters).`                  |
 | 400    | Request body is not valid JSON         | `Invalid JSON in request body.`                                    |
+| 400    | `chatId` is not a positive whole number | `chatId must be a positive number.`                                |
+| 404    | `chatId` does not exist                | `Chat not found.`                                                  |
 | 404    | Unknown URL                            | `Route not found: <METHOD> <URL>`                                  |
 | 502    | Gemini failed (main and fallback model) | `The AI service is not available right now. Please try again.`     |
 | 500    | Database or other unexpected error     | `Something went wrong on the server. Please try again later.`      |

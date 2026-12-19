@@ -1,5 +1,5 @@
 import {
-  MessageSquare,
+  SquarePen,
   Search,
   Image as ImageIcon,
   LayoutGrid,
@@ -20,13 +20,13 @@ export default function Sidebar() {
           </div>
         </div>
         <button className={styles.iconBtn}>
-          <MessageSquare size={20} />
+          <SquarePen size={20} />
         </button>
       </div>
 
       <nav className={styles.nav}>
-        <a href='#' className={styles.item}>
-          <MessageSquare size={18} />
+        <a href='#' className={`${styles.item} ${styles.active}`}>
+          <SquarePen size={18} />
           <span>New chat</span>
         </a>
         <a href='#' className={styles.item}>

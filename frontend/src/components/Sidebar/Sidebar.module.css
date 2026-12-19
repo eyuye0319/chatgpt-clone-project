@@ -65,6 +65,10 @@
   background-color: var(--bg-hover);
 }
 
+.active {
+  background-color: var(--bg-hover);
+}
+
 .footer {
   margin-top: auto;
   display: flex;

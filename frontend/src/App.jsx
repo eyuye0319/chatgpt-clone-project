@@ -1,12 +1,10 @@
 import { useState, useEffect, useRef } from 'react';
-import axios from 'axios';
+import { getConversations, sendQuestion } from './api/chatApi';
 import Sidebar from './components/Sidebar/Sidebar';
 import ChatHeader from './components/ChatHeader/ChatHeader';
 import MessageList from './components/MessageList/MessageList';
 import ChatInput from './components/ChatInput/ChatInput';
 import './App.css';
-
-const API_BASE_URL = 'http://localhost:3777/api';
 
 function App() {
   const [conversations, setConversations] = useState([]);
@@ -17,24 +15,16 @@ function App() {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
 
+  // Load saved messages once, when the page opens
   useEffect(() => {
-    fetchConversations();
+    getConversations()
+      .then(setConversations)
+      .catch(error => console.error('Error fetching conversations:', error));
   }, []);
 
   useEffect(() => {
     scrollToBottom();
   }, [conversations, isLoading]);
-
-  const fetchConversations = async () => {
-    try {
-      const response = await axios.get(`${API_BASE_URL}/chat/conversations`);
-      if (response.data.success) {
-        setConversations(response.data.data.conversations);
-      }
-    } catch (error) {
-      console.error('Error fetching conversations:', error);
-    }
-  };
 
   const handleSendMessage = async question => {
     // Optimistically add user message
@@ -47,17 +37,13 @@ function App() {
     setIsLoading(true);
 
     try {
-      const response = await axios.post(`${API_BASE_URL}/chat/conversations`, {
-        question,
+      const { userConversation, assistantConversation } =
+        await sendQuestion(question);
+      // Replace temp message with real ones
+      setConversations(prev => {
+        const filtered = prev.filter(msg => msg.id !== tempUserMessage.id);
+        return [...filtered, userConversation, assistantConversation];
       });
-      if (response.data.success) {
-        const { userConversation, assistantConversation } = response.data.data;
-        // Replace temp message with real ones
-        setConversations(prev => {
-          const filtered = prev.filter(msg => msg.id !== tempUserMessage.id);
-          return [...filtered, userConversation, assistantConversation];
-        });
-      }
     } catch (error) {
       console.error('Error posting conversation:', error);
 

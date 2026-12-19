@@ -187,8 +187,38 @@ const createConversation = async (req, res) => {
   });
 };
 
+// GET /api/chat/attachments/:id
+// Sends the saved file itself, so <img src="..."> and PDF links work
+const getAttachment = async (req, res) => {
+  const id = parseChatId(req.params.id); // same rule: positive whole number
+
+  if (!id) {
+    return res
+      .status(400)
+      .json({ success: false, message: "Attachment id must be a positive number." });
+  }
+
+  const file = await Attachment.findById(id);
+
+  if (!file) {
+    return res
+      .status(404)
+      .json({ success: false, message: "Attachment not found." });
+  }
+
+  res.set({
+    "Content-Type": file.mime_type,
+    // "inline" = show in the browser; filename used when saving
+    "Content-Disposition": `inline; filename="${encodeURIComponent(file.name)}"`,
+    "X-Content-Type-Options": "nosniff", // never guess another type
+    "Cache-Control": "private, max-age=86400", // files never change
+  });
+  res.send(file.data);
+};
+
 // Export the functions so the routes file can use them
 module.exports = {
+  getAttachment,
   getChats,
   getConversations,
   createConversation,

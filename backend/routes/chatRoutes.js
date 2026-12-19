@@ -2,6 +2,7 @@ const express = require("express");
 
 // Import the controller functions
 const {
+  getAttachment,
   getChats,
   getConversations,
   createConversation,
@@ -12,6 +13,7 @@ const router = express.Router();
 
 // Connect each URL + method to its controller
 router.get("/chats", getChats);
+router.get("/attachments/:id", getAttachment);
 router.get("/conversations", getConversations);
 router.post("/conversations", createConversation);
 

@@ -312,8 +312,21 @@ const deleteChat = async (req, res) => {
   });
 };
 
+// GET /api/chat/images
+// All images attached in any chat, newest first (for the "Images" gallery).
+// Only file info: each image itself is loaded from /api/chat/attachments/:id
+const getImages = async (req, res) => {
+  const images = await Attachment.findImages();
+
+  res.status(200).json({
+    success: true,
+    data: { images },
+  });
+};
+
 module.exports = {
   deleteChat,
+  getImages,
   getAttachment,
   getChats,
   renameChat,

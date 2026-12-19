@@ -3,6 +3,7 @@ const express = require("express");
 // Import the controller functions
 const {
   deleteChat,
+  getImages,
   getAttachment,
   getChats,
   renameChat,
@@ -18,6 +19,7 @@ router.get("/chats", getChats);
 router.patch("/chats/:id", renameChat);
 router.delete("/chats/:id", deleteChat);
 router.get("/attachments/:id", getAttachment);
+router.get("/images", getImages);
 router.get("/conversations", getConversations);
 router.post("/conversations", createConversation);
 

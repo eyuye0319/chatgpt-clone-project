@@ -155,6 +155,7 @@ Sends a question to the AI, saves the question and the answer, and returns both.
 | `attachments` | array | Optional, up to 3 files: `[{ "name": "error.png", "mimeType": "image/png", "data": "<base64>" }]`. PNG, JPEG, WebP or PDF, max 5 MB each. |
 | `thinking` | boolean | Optional. `true` makes the model think longer before answering ("Thinking" in the + menu). |
 | `deepResearch` | boolean | Optional. `true` asks for a long, structured research report ("Deep research" in the sidebar or the + menu). Always thinks; no web search. |
+| `model` | string | Optional. `"flash"` (default) or `"lite"`: the model picked in the header (see `GET /chat/models`). The other model is the fallback when the chosen one is busy. `400 Unknown model.` for any other value. |
 | `appId` | string | Optional. Only used when a new chat is created: the chat starts with this app (an id from `GET /chat/apps`, or `"codex"` for the Codex page) and keeps it for all follow-up questions. `400 Unknown app.` for any other value. |
 | `projectId` | number | Optional. Only used when a new chat is created (no `chatId`): the chat is created inside this project. `404` if the project does not exist. |
 
@@ -215,6 +216,41 @@ Lists every **image** attached in any chat (PDFs are left out), newest first, at
         "chatId": 11,
         "chatTitle": "What does this error mean?"
       }
+    ]
+  }
+}
+```
+
+---
+
+## POST `/chat/chats/:id/regenerate`
+
+**Regenerate** under the last answer. Asks the AI again for the chat's last answer and **replaces** it (no new message is added). The same question, its attached files, the chat's app and the earlier messages are used. Optional body: `{ "model": "lite" }`.
+
+```json
+{
+  "success": true,
+  "data": {
+    "assistantConversation": { "id": 80, "role": "assistant", "content": "..." }
+  }
+}
+```
+
+Errors: `400` for an invalid id or model, or when the chat has no answer yet; `404` when the chat does not exist; `502` when the AI is not available (the old answer is kept).
+
+---
+
+## GET `/chat/models`
+
+The models for the header picker. Both model names come from `.env` (`GEMINI_MODEL` and `GEMINI_FALLBACK_MODEL`).
+
+```json
+{
+  "success": true,
+  "data": {
+    "models": [
+      { "id": "flash", "name": "Gemini Flash", "description": "Great for most questions", "model": "gemini-3.5-flash" },
+      { "id": "lite", "name": "Gemini Flash-Lite", "description": "Fastest answers", "model": "gemini-3.5-flash-lite" }
     ]
   }
 }

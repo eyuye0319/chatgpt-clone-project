@@ -19,6 +19,11 @@ The React frontend was provided by Evangadi Education. This project adds the bac
 - **Apps:** ready-made helpers (Code Explainer, SQL Helper, Regex Builder, Commit Message Writer, Interview Coach, README Writer). Picking one starts a chat where the AI acts as that helper.
 - **Codex:** paste code, choose the language, then **Explain**, **Find bugs**, **Improve** or **Write tests**. The answer opens in a new chat; the code is never run.
 - Tables in answers are shown as real tables.
+- **Model picker** in the header: Gemini Flash (best answers) or Gemini Flash-Lite (fastest). The choice is remembered.
+- **Under each answer:** Copy, Read aloud (the browser speaks the answer) and, on the last answer, **Regenerate**. Code blocks have their own **Copy** button.
+- **Multi-line input:** Enter sends, Shift+Enter starts a new line, and the box grows with the text.
+- **Voice typing:** the microphone button writes what you say into the box (Chrome and Edge).
+- **Hide the sidebar** with the panel button at the top left; the choice is remembered.
 - **Rename and delete chats** from the **"..."** menu next to each chat, like ChatGPT. Deleting asks first and also removes the chat's messages and files.
 - **"+" menu like ChatGPT:**
   - **Add photos & files:** attach up to 3 images (PNG, JPEG, WebP) or PDFs, for example a screenshot of an error, and ask about them.
@@ -78,6 +83,8 @@ chatgpt-clone/
 | DELETE | `/api/chat/chats/:id`      | Delete a chat with its messages and files  |
 | GET    | `/api/chat/images`         | List attached images for the gallery       |
 | GET    | `/api/chat/apps`           | List the Apps (ready-made helpers)         |
+| GET    | `/api/chat/models`         | List the models for the header picker      |
+| POST   | `/api/chat/chats/:id/regenerate` | Replace the last answer with a new one |
 | GET    | `/api/chat/projects`       | List projects                              |
 | POST   | `/api/chat/projects`       | Create a project: `{ "name": "..." }`      |
 | PATCH  | `/api/chat/projects/:id`   | Rename a project                           |

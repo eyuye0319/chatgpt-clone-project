@@ -77,6 +77,8 @@ ChatGPT's Deep research searches the web, but Google Search grounding is not in 
 
 ## Model selection and fallback
 
+The header's model picker sends `model: "flash"` or `"lite"` with each question (and with Regenerate). The chosen model is asked first and the other one is the fallback, so a busy model never leaves the user without an answer.
+
 | Setting                 | Value                   | Purpose                                     |
 | ----------------------- | ----------------------- | ------------------------------------------- |
 | `GEMINI_MODEL`          | `gemini-3.5-flash`      | Main model (free tier)                      |

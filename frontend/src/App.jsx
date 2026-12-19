@@ -1,9 +1,14 @@
 import { useState, useEffect, useRef } from 'react';
 import {
+  createProject,
   deleteChat,
+  deleteProject,
   getChats,
   getConversations,
+  getProjects,
+  moveChatToProject,
   renameChat,
+  renameProject,
   sendQuestion,
 } from './api/chatApi';
 import Sidebar from './components/Sidebar/Sidebar';
@@ -11,6 +16,7 @@ import ChatHeader from './components/ChatHeader/ChatHeader';
 import MessageList from './components/MessageList/MessageList';
 import ChatInput from './components/ChatInput/ChatInput';
 import ImageGallery from './components/ImageGallery/ImageGallery';
+import ProjectView from './components/ProjectView/ProjectView';
 import './App.css';
 
 function App() {
@@ -18,7 +24,12 @@ function App() {
   const [activeChatId, setActiveChatId] = useState(null); // null = new chat
   const [conversations, setConversations] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
-  const [view, setView] = useState('chat'); // 'chat' or 'images' (the gallery)
+  // What the main area shows: 'chat', 'images' (the gallery) or 'project'
+  const [view, setView] = useState('chat');
+  const [projects, setProjects] = useState([]);
+  const [activeProjectId, setActiveProjectId] = useState(null); // for view 'project'
+  const [deepResearch, setDeepResearch] = useState(false); // for the next question
+  const [loadingText, setLoadingText] = useState(''); // shown while waiting
   const messagesEndRef = useRef(null);
   // The chat the user opened last. A slow request for an older chat
   // must not overwrite the messages of the chat opened after it.
@@ -68,6 +79,21 @@ function App() {
     };
   }, []);
 
+  // Projects are loaded separately: if this fails, chats still work
+  useEffect(() => {
+    let cancelled = false;
+
+    getProjects()
+      .then(list => {
+        if (!cancelled) setProjects(list);
+      })
+      .catch(error => console.error('Error loading projects:', error));
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   // While an answer is loading, switching chats is blocked,
   // otherwise the answer would appear in the wrong chat
   const handleSelectChat = chatId => {
@@ -92,6 +118,87 @@ function App() {
     if (isLoading) return;
     setView('images');
   };
+
+  // Sidebar "Deep research": a new chat whose first question gets a research report
+  const handleStartDeepResearch = () => {
+    if (isLoading) return;
+    handleNewChat();
+    setDeepResearch(true);
+  };
+
+  // ---- Projects ----
+
+  // Open a project's page; a question typed there starts a new chat in it
+  const handleOpenProject = projectId => {
+    if (isLoading) return;
+    latestChatRef.current = null;
+    setActiveChatId(null);
+    setConversations([]);
+    setActiveProjectId(projectId);
+    setView('project');
+  };
+
+  const handleCreateProject = async name => {
+    try {
+      const project = await createProject(name);
+      setProjects(prev => [project, ...prev]);
+      handleOpenProject(project.id);
+    } catch (error) {
+      console.error('Error creating project:', error);
+      alert(error.response?.data?.message || 'Could not create the project.');
+    }
+  };
+
+  const handleRenameProject = async (projectId, name) => {
+    try {
+      const saved = await renameProject(projectId, name);
+      setProjects(prev =>
+        prev.map(project =>
+          project.id === projectId ? { ...project, name: saved.name } : project,
+        ),
+      );
+    } catch (error) {
+      console.error('Error renaming project:', error);
+      alert(error.response?.data?.message || 'Could not rename the project.');
+    }
+  };
+
+  // The project is deleted; its chats are kept and move back to Recents
+  const handleDeleteProject = async projectId => {
+    if (isLoading) return;
+    try {
+      await deleteProject(projectId);
+      setProjects(prev => prev.filter(project => project.id !== projectId));
+      setChats(prev =>
+        prev.map(chat =>
+          chat.project_id === projectId ? { ...chat, project_id: null } : chat,
+        ),
+      );
+      if (view === 'project' && activeProjectId === projectId) {
+        handleNewChat();
+      }
+    } catch (error) {
+      console.error('Error deleting project:', error);
+      alert(error.response?.data?.message || 'Could not delete the project.');
+    }
+  };
+
+  // "..." menu → Move to project (projectId null = remove from its project)
+  const handleMoveChat = async (chatId, projectId) => {
+    try {
+      const saved = await moveChatToProject(chatId, projectId);
+      setChats(prev =>
+        prev.map(chat =>
+          chat.id === chatId ? { ...chat, project_id: saved.project_id } : chat,
+        ),
+      );
+    } catch (error) {
+      console.error('Error moving chat:', error);
+      alert(error.response?.data?.message || 'Could not move the chat.');
+    }
+  };
+
+  // ---- Chats ----
 
   // "..." menu → Rename: save the new title, then show it in the list
   const handleRenameChat = async (chatId, title) => {
@@ -130,6 +237,14 @@ function App() {
 
   // options from the "+" menu: { attachments: [{name, mimeType, data, previewUrl}], thinking }
   const handleSendMessage = async (question, { attachments = [], thinking = false } = {}) => {
+    // Typed on a project's page → the new chat is created inside that project
+    const projectId = view === 'project' ? activeProjectId : null;
+    // Deep research is used for this one question, then turned off (like ChatGPT)
+    const research = deepResearch;
+    setDeepResearch(false);
+    setView('chat');
+    setLoadingText(research ? 'Researching... a report can take a minute.' : '');
+
     // Optimistically add user message (files shown from their local preview links)
     const tempUserMessage = {
       id: Date.now(),
@@ -156,6 +271,8 @@ function App() {
             data,
           })),
           thinking,
+          deepResearch: research,
+          projectId,
         });
       // Replace temp message with real ones
       setConversations(prev => {
@@ -193,6 +310,8 @@ function App() {
     }
   };
 
+  const activeProject = projects.find(project => project.id === activeProjectId);
+
   return (
     <div className='app'>
       <Sidebar
@@ -202,8 +321,16 @@ function App() {
         onNewChat={handleNewChat}
         onRenameChat={handleRenameChat}
         onDeleteChat={handleDeleteChat}
+        onMoveChat={handleMoveChat}
         activeView={view}
         onOpenImages={handleOpenImages}
+        onStartDeepResearch={handleStartDeepResearch}
+        projects={projects}
+        activeProjectId={activeProjectId}
+        onOpenProject={handleOpenProject}
+        onCreateProject={handleCreateProject}
+        onRenameProject={handleRenameProject}
+        onDeleteProject={handleDeleteProject}
         isBusy={isLoading}
       />
 
@@ -213,17 +340,39 @@ function App() {
         {view === 'images' ? (
           // Clicking an image opens the chat it was sent in
           <ImageGallery onOpenChat={handleSelectChat} />
+        ) : view === 'project' && activeProject ? (
+          <ProjectView
+            project={activeProject}
+            chats={chats.filter(chat => chat.project_id === activeProject.id)}
+            projects={projects}
+            onSelectChat={handleSelectChat}
+            onRenameChat={handleRenameChat}
+            onMoveChat={handleMoveChat}
+            onDeleteChat={handleDeleteChat}
+            isBusy={isLoading}
+          >
+            <ChatInput
+              handleSendMessage={handleSendMessage}
+              isLoading={isLoading}
+              deepResearch={deepResearch}
+              onDeepResearchChange={setDeepResearch}
+              placeholder={`New chat in ${activeProject.name}`}
+            />
+          </ProjectView>
         ) : (
           <>
             <MessageList
               conversations={conversations}
               isLoading={isLoading}
               messagesEndRef={messagesEndRef}
+              loadingText={loadingText}
             />
 
             <ChatInput
               handleSendMessage={handleSendMessage}
               isLoading={isLoading}
+              deepResearch={deepResearch}
+              onDeepResearchChange={setDeepResearch}
             />
           </>
         )}

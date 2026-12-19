@@ -2,6 +2,7 @@ const express = require("express");
 
 // Import the controller functions
 const {
+  createConversationStream,
   deleteChat,
   getApps,
   getModels,
@@ -38,5 +39,6 @@ router.patch("/projects/:id", renameProject);
 router.delete("/projects/:id", deleteProject);
 router.get("/conversations", getConversations);
 router.post("/conversations", createConversation);
+router.post("/conversations/stream", createConversationStream); // word by word
 
 module.exports = router;

@@ -2,7 +2,11 @@ const Conversation = require("../models/conversationModel");
 const Chat = require("../models/chatModel");
 const Project = require("../models/projectModel");
 const Attachment = require("../models/attachmentModel");
-const { generateAnswer, getModelChoices } = require("../services/geminiService");
+const {
+  generateAnswer,
+  streamAnswer,
+  getModelChoices,
+} = require("../services/geminiService");
 const { parseAttachments } = require("../utils/attachments");
 const { findApp, listApps } = require("../services/apps");
 
@@ -115,164 +119,225 @@ const getConversations = async (req, res) => {
   });
 };
 
-// POST /api/chat/conversations
-const createConversation = async (req, res) => {
-  // ---- 1. Validate the request ----
-  const question = req.body?.question;
+// Checks a question request (used by both POST /conversations endpoints).
+// Returns { error: { status, message } } for a bad request, otherwise
+// { values } with everything needed to ask the AI and save the result.
+const parseQuestionRequest = async (body = {}) => {
+  const fail = (status, message) => ({ error: { status, message } });
 
-  if (question === undefined) {
-    return res
-      .status(400)
-      .json({ success: false, message: "Question is required." });
-  }
-
-  if (typeof question !== "string") {
-    return res
-      .status(400)
-      .json({ success: false, message: "Question must be text." });
-  }
+  const question = body.question;
+  if (question === undefined) return fail(400, "Question is required.");
+  if (typeof question !== "string") return fail(400, "Question must be text.");
 
   const trimmedQuestion = question.trim();
-
-  if (trimmedQuestion === "") {
-    return res
-      .status(400)
-      .json({ success: false, message: "Question cannot be empty." });
-  }
-
+  if (trimmedQuestion === "") return fail(400, "Question cannot be empty.");
   if (trimmedQuestion.length > MAX_QUESTION_LENGTH) {
-    return res.status(400).json({
-      success: false,
-      message: `Question is too long (maximum ${MAX_QUESTION_LENGTH} characters).`,
-    });
+    return fail(
+      400,
+      `Question is too long (maximum ${MAX_QUESTION_LENGTH} characters).`
+    );
   }
 
   // chatId is optional: without it, this question starts a new chat
-  const chatId = parseChatId(req.body.chatId);
-
-  if (Number.isNaN(chatId)) {
-    return res
-      .status(400)
-      .json({ success: false, message: "chatId must be a positive number." });
-  }
+  const chatId = parseChatId(body.chatId);
+  if (Number.isNaN(chatId)) return fail(400, "chatId must be a positive number.");
 
   // attachments and thinking are optional (from the "+" menu)
-  const { files, error: attachmentError } = parseAttachments(
-    req.body.attachments
-  );
+  const { files, error: attachmentError } = parseAttachments(body.attachments);
+  if (attachmentError) return fail(400, attachmentError);
 
-  if (attachmentError) {
-    return res.status(400).json({ success: false, message: attachmentError });
-  }
-
-  const thinking = req.body.thinking ?? false;
-
+  const thinking = body.thinking ?? false;
   if (typeof thinking !== "boolean") {
-    return res
-      .status(400)
-      .json({ success: false, message: "thinking must be true or false." });
+    return fail(400, "thinking must be true or false.");
   }
 
   // deepResearch (optional): write a long, structured report (sidebar "Deep research")
-  const deepResearch = req.body.deepResearch ?? false;
-
+  const deepResearch = body.deepResearch ?? false;
   if (typeof deepResearch !== "boolean") {
-    return res
-      .status(400)
-      .json({ success: false, message: "deepResearch must be true or false." });
+    return fail(400, "deepResearch must be true or false.");
   }
 
   // projectId (optional): start the new chat inside this project.
   // Only used when a new chat is created (no chatId).
-  const projectId = parseChatId(req.body.projectId);
-
-  if (Number.isNaN(projectId)) {
-    return res
-      .status(400)
-      .json({ success: false, message: "projectId must be a positive number." });
-  }
-
+  const projectId = parseChatId(body.projectId);
+  if (Number.isNaN(projectId)) return fail(400, "projectId must be a positive number.");
   if (projectId && !chatId && !(await Project.findById(projectId))) {
-    return res
-      .status(404)
-      .json({ success: false, message: "Project not found." });
+    return fail(404, "Project not found.");
   }
 
   // appId (optional): start the new chat with an app ("Apps" page or "Codex").
   // Only ids from services/apps.js are accepted.
-  const appId = req.body.appId ?? null;
-
+  const appId = body.appId ?? null;
   if (appId !== null && (typeof appId !== "string" || !findApp(appId))) {
-    return res.status(400).json({ success: false, message: "Unknown app." });
+    return fail(400, "Unknown app.");
   }
 
-  const modelChoice = parseModelChoice(req.body.model);
-
-  if (!modelChoice) {
-    return res.status(400).json({ success: false, message: "Unknown model." });
-  }
+  const modelChoice = parseModelChoice(body.model);
+  if (!modelChoice) return fail(400, "Unknown model.");
 
   const existingChat = chatId ? await Chat.findById(chatId) : null;
+  if (chatId && !existingChat) return fail(404, "Chat not found.");
 
-  if (chatId && !existingChat) {
-    return res.status(404).json({ success: false, message: "Chat not found." });
-  }
-
-  // ---- 2. Load this chat's recent history (a new chat has none) ----
+  // This chat's recent history (a new chat has none)
   const history = existingChat ? await getRecentHistory(existingChat.id) : [];
 
   // A chat keeps the app it was started with, so follow-up questions use it too
   const app = findApp(existingChat ? existingChat.app_id : appId) || null;
 
-  // ---- 3. Ask Gemini ----
-  let answer;
-  try {
-    answer = await generateAnswer(history, trimmedQuestion, {
+  return {
+    values: {
+      question: trimmedQuestion,
+      existingChat,
+      history,
       files,
-      thinking,
-      deepResearch,
-      app,
-      modelChoice,
-    });
-  } catch (error) {
-    return sendAiError(res, error);
-  }
+      projectId: projectId || null,
+      aiOptions: { files, thinking, deepResearch, app, modelChoice },
+    },
+  };
+};
 
-  // ---- 4. Save both messages (only after Gemini succeeded) ----
-  // A new chat is created only now, so a failed AI call leaves no empty chat
+// Save the question (with its files) in an existing chat, or in a new chat
+// titled after it. Returns { chat, userConversation }.
+const saveQuestion = async ({ question, existingChat, files, projectId, aiOptions }) => {
   const chat =
     existingChat ||
-    (await Chat.create(trimmedQuestion, {
-      projectId: projectId || null,
-      appId: app ? app.id : null,
+    (await Chat.create(question, {
+      projectId,
+      appId: aiOptions.app ? aiOptions.app.id : null,
     }));
 
-  const userConversation = await Conversation.create(
-    "user",
-    trimmedQuestion,
-    chat.id
-  );
-  // Files are saved with the question; the response only carries their
+  const userConversation = await Conversation.create("user", question, chat.id);
+  // Files are saved with the question; responses only carry their
   // id/name/type, the browser loads the file itself from /attachments/:id
   userConversation.attachments = await Attachment.createMany(
     userConversation.id,
     files
-  );
-  const assistantConversation = await Conversation.create(
-    "assistant",
-    answer,
-    chat.id
   );
 
   if (existingChat) {
     await Chat.touch(chat.id); // move this chat to the top of Recents
   }
 
-  // ---- 5. Return the chat and both saved messages ----
+  return { chat, userConversation };
+};
+
+// POST /api/chat/conversations
+// Asks the AI and returns the whole answer at once.
+const createConversation = async (req, res) => {
+  // ---- 1. Validate the request ----
+  const { error, values } = await parseQuestionRequest(req.body);
+
+  if (error) {
+    return res.status(error.status).json({ success: false, message: error.message });
+  }
+
+  // ---- 2. Ask Gemini (with this chat's recent history) ----
+  let answer;
+  try {
+    answer = await generateAnswer(values.history, values.question, values.aiOptions);
+  } catch (aiError) {
+    return sendAiError(res, aiError);
+  }
+
+  // ---- 3. Save both messages (only after Gemini succeeded) ----
+  // A new chat is created only now, so a failed AI call leaves no empty chat
+  const { chat, userConversation } = await saveQuestion(values);
+  const assistantConversation = await Conversation.create(
+    "assistant",
+    answer,
+    chat.id
+  );
+
+  // ---- 4. Return the chat and both saved messages ----
   res.status(201).json({
     success: true,
     data: { chat, userConversation, assistantConversation },
   });
+};
+
+// POST /api/chat/conversations/stream   (same body as POST /conversations)
+// The answer is sent while Gemini writes it, so it appears word by word.
+// The response is NDJSON: one JSON object per line.
+//   { "type": "start", "chat": {...}, "userConversation": {...} }
+//   { "type": "text", "text": "piece of the answer" }   (many times)
+//   { "type": "done", "assistantConversation": {...} }
+//   { "type": "error", "message": "..." }               (instead of "done")
+// If the user presses Stop (the browser closes the request), the part that
+// was already written is saved, like ChatGPT does.
+const STOPPED_NOTE = "*Stopped before an answer was written.*";
+
+const createConversationStream = async (req, res) => {
+  // ---- 1. Validate: bad requests get a normal JSON error, not a stream ----
+  const { error, values } = await parseQuestionRequest(req.body);
+
+  if (error) {
+    return res.status(error.status).json({ success: false, message: error.message });
+  }
+
+  // ---- 2. Save the question first, so the browser knows the chat at once ----
+  const { chat, userConversation } = await saveQuestion(values);
+
+  res.status(200).set({
+    "Content-Type": "application/x-ndjson; charset=utf-8",
+    "Cache-Control": "no-cache",
+    "X-Content-Type-Options": "nosniff",
+  });
+  const send = (event) => res.write(`${JSON.stringify(event)}\n`);
+  send({ type: "start", chat, userConversation });
+
+  // Stop: the browser closed the request before the answer was finished
+  const controller = new AbortController();
+  res.on("close", () => {
+    if (!res.writableFinished) controller.abort();
+  });
+
+  // ---- 3. Stream Gemini's answer to the browser ----
+  let written = "";
+  try {
+    const answer = await streamAnswer(values.history, values.question, {
+      ...values.aiOptions,
+      signal: controller.signal,
+      onText: (text) => {
+        written += text;
+        send({ type: "text", text });
+      },
+    });
+
+    const assistantConversation = await Conversation.create(
+      "assistant",
+      answer,
+      chat.id
+    );
+    send({ type: "done", assistantConversation });
+    res.end();
+  } catch (aiError) {
+    if (controller.signal.aborted) {
+      // Stopped by the user: keep what was written (or a short note)
+      await Conversation.create(
+        "assistant",
+        written.trim() || STOPPED_NOTE,
+        chat.id
+      );
+      return;
+    }
+
+    // The AI failed: undo the save, so a failed question leaves no trace
+    console.error(
+      "Gemini API error:",
+      aiError.response?.data?.error?.message || aiError.message
+    );
+    if (values.existingChat) {
+      await Conversation.remove(userConversation.id); // its files go with it
+    } else {
+      await Chat.remove(chat.id); // the new chat, with its message
+    }
+    send({
+      type: "error",
+      message: "The AI service is not available right now. Please try again.",
+      chatRemoved: !values.existingChat,
+    });
+    res.end();
+  }
 };
 
 // GET /api/chat/attachments/:id
@@ -525,6 +590,7 @@ const getApps = (req, res) => {
 };
 
 module.exports = {
+  createConversationStream,
   deleteChat,
   getApps,
   getModels,

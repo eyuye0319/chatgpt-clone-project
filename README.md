@@ -160,6 +160,8 @@ See [docs/TESTING.md](docs/TESTING.md) for the Postman collection and full test 
 
 ## Deployment
 
+Live app: https://chatgpt-clone-evangadi.vercel.app
+
 Database on TiDB Cloud, backend on Render, frontend on Vercel, all on free plans. Step by step: [docs/DEPLOY.md](docs/DEPLOY.md)
 
 ## Progress

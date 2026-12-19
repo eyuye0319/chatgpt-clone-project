@@ -60,7 +60,7 @@ A free Render service sleeps after 15 minutes without visits, so the first reque
 
 1. Sign up at https://vercel.com with GitHub and click **Add New → Project**. Import the `chatgpt-clone-project` repository.
 2. Settings:
-   - **Project Name:** this becomes the address, `<name>.vercel.app`, if that name is free.
+   - **Project Name:** `chatgpt-clone-evangadi`, so the address is https://chatgpt-clone-evangadi.vercel.app. (A name someone else already uses gets random letters added, e.g. `chatgpt-clone` and `chatgpt-clone-project` are taken.)
    - **Root Directory:** `frontend` (Vercel then detects Vite)
    - **Environment Variable:** `VITE_API_URL` = your Render address plus `/api`, for example `https://chatgpt-clone-backend.onrender.com/api`
 3. Click **Deploy**.
@@ -69,7 +69,7 @@ A free Render service sleeps after 15 minutes without visits, so the first reque
 
 ## 4. Connect them
 
-In Render, open the backend's **Environment** and set `CORS_ORIGIN` to your Vercel address, for example `https://your-name.vercel.app` (no `/` at the end). Save; Render restarts the backend. From then on, only your frontend can call the API from a browser.
+In Render, open the backend's **Environment** and set `CORS_ORIGIN` to your Vercel address: `https://chatgpt-clone-evangadi.vercel.app` (no `/` at the end). Save; Render restarts the backend. From then on, only your frontend can call the API from a browser.
 
 ## Updating
 

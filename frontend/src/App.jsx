@@ -3,6 +3,7 @@ import {
   createProject,
   deleteChat,
   deleteProject,
+  getApps,
   getChats,
   getConversations,
   getProjects,
@@ -17,6 +18,8 @@ import MessageList from './components/MessageList/MessageList';
 import ChatInput from './components/ChatInput/ChatInput';
 import ImageGallery from './components/ImageGallery/ImageGallery';
 import ProjectView from './components/ProjectView/ProjectView';
+import AppsPage from './components/AppsPage/AppsPage';
+import CodexPage from './components/CodexPage/CodexPage';
 import './App.css';
 
 function App() {
@@ -24,8 +27,11 @@ function App() {
   const [activeChatId, setActiveChatId] = useState(null); // null = new chat
   const [conversations, setConversations] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
-  // What the main area shows: 'chat', 'images' (the gallery) or 'project'
+  // What the main area shows: 'chat', 'images' (the gallery), 'project', 'apps' or 'codex'
   const [view, setView] = useState('chat');
+  const [apps, setApps] = useState(null); // ready-made helpers; null = loading
+  const [appsError, setAppsError] = useState(false);
+  const [activeAppId, setActiveAppId] = useState(null); // app for the next new chat
   const [projects, setProjects] = useState([]);
   const [activeProjectId, setActiveProjectId] = useState(null); // for view 'project'
   const [deepResearch, setDeepResearch] = useState(false); // for the next question
@@ -94,11 +100,30 @@ function App() {
     };
   }, []);
 
+  // The Apps list is small and loaded once
+  useEffect(() => {
+    let cancelled = false;
+
+    getApps()
+      .then(list => {
+        if (!cancelled) setApps(list);
+      })
+      .catch(error => {
+        console.error('Error loading apps:', error);
+        if (!cancelled) setAppsError(true);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   // While an answer is loading, switching chats is blocked,
   // otherwise the answer would appear in the wrong chat
   const handleSelectChat = chatId => {
     if (isLoading) return;
     setView('chat'); // also when coming back from the Images gallery
+    setActiveAppId(null); // an app is only chosen for a new chat
     if (chatId === activeChatId) return;
     setConversations([]);
     openChat(chatId);
@@ -108,6 +133,8 @@ function App() {
   const handleNewChat = () => {
     if (isLoading) return;
     setView('chat');
+    setActiveAppId(null);
+    setDeepResearch(false);
     latestChatRef.current = null;
     setActiveChatId(null);
     setConversations([]);
@@ -126,6 +153,34 @@ function App() {
     setDeepResearch(true);
   };
 
+  // ---- Apps and Codex ----
+
+  const handleOpenApps = () => {
+    if (isLoading) return;
+    setView('apps');
+  };
+
+  // Apps page → a new chat where the AI acts as the chosen helper
+  const handleStartApp = appId => {
+    if (isLoading) return;
+    handleNewChat();
+    setActiveAppId(appId);
+  };
+
+  // Codex page: whatever was open before, the request starts a new chat
+  const handleOpenCodex = () => {
+    if (isLoading) return;
+    latestChatRef.current = null;
+    setActiveChatId(null);
+    setConversations([]);
+    setActiveAppId(null);
+    setView('codex');
+  };
+
+  const handleRunCodex = question => {
+    handleSendMessage(question, { appId: 'codex' });
+  };
+
   // ---- Projects ----
 
   // Open a project's page; a question typed there starts a new chat in it
@@ -135,6 +190,7 @@ function App() {
     setActiveChatId(null);
     setConversations([]);
     setActiveProjectId(projectId);
+    setActiveAppId(null);
     setView('project');
   };
 
@@ -236,7 +292,13 @@ function App() {
   }, [conversations, isLoading, view]);
 
   // options from the "+" menu: { attachments: [{name, mimeType, data, previewUrl}], thinking }
-  const handleSendMessage = async (question, { attachments = [], thinking = false } = {}) => {
+  const handleSendMessage = async (
+    question,
+    { attachments = [], thinking = false, appId: requestedAppId = null } = {},
+  ) => {
+    // An app only applies when a new chat starts; an existing chat keeps its own
+    const appId = activeChatId ? null : requestedAppId || activeAppId;
+    setActiveAppId(null);
     // Typed on a project's page → the new chat is created inside that project
     const projectId = view === 'project' ? activeProjectId : null;
     // Deep research is used for this one question, then turned off (like ChatGPT)
@@ -273,6 +335,7 @@ function App() {
           thinking,
           deepResearch: research,
           projectId,
+          appId,
         });
       // Replace temp message with real ones
       setConversations(prev => {
@@ -311,6 +374,9 @@ function App() {
   };
 
   const activeProject = projects.find(project => project.id === activeProjectId);
+  // The app chosen for the new chat that is about to start (shown as a pill)
+  const pendingApp =
+    activeChatId === null ? apps?.find(app => app.id === activeAppId) : undefined;
 
   return (
     <div className='app'>
@@ -325,6 +391,8 @@ function App() {
         activeView={view}
         onOpenImages={handleOpenImages}
         onStartDeepResearch={handleStartDeepResearch}
+        onOpenApps={handleOpenApps}
+        onOpenCodex={handleOpenCodex}
         projects={projects}
         activeProjectId={activeProjectId}
         onOpenProject={handleOpenProject}
@@ -337,7 +405,11 @@ function App() {
       <main className='chat'>
         <ChatHeader />
 
-        {view === 'images' ? (
+        {view === 'apps' ? (
+          <AppsPage apps={apps} hasError={appsError} onStartApp={handleStartApp} />
+        ) : view === 'codex' ? (
+          <CodexPage onRun={handleRunCodex} isLoading={isLoading} />
+        ) : view === 'images' ? (
           // Clicking an image opens the chat it was sent in
           <ImageGallery onOpenChat={handleSelectChat} />
         ) : view === 'project' && activeProject ? (
@@ -366,6 +438,8 @@ function App() {
               isLoading={isLoading}
               messagesEndRef={messagesEndRef}
               loadingText={loadingText}
+              emptyTitle={pendingApp?.name}
+              emptyText={pendingApp?.description}
             />
 
             <ChatInput
@@ -373,6 +447,9 @@ function App() {
               isLoading={isLoading}
               deepResearch={deepResearch}
               onDeepResearchChange={setDeepResearch}
+              appName={pendingApp?.name}
+              onClearApp={() => setActiveAppId(null)}
+              placeholder={pendingApp?.starter}
             />
           </>
         )}

@@ -193,7 +193,7 @@ export default function ChatInput({
               onClick={() => setMenuOpen(open => !open)}
               disabled={isLoading}
             >
-              <Plus size={20} />
+              <Plus size={18} />
             </button>
 
             {menuOpen && (
@@ -288,7 +288,7 @@ export default function ChatInput({
               onClick={() => setThinking(on => !on)}
               disabled={isLoading}
             >
-              <Brain size={18} />
+              <Brain size={16} />
               <span>Think</span>
             </button>
           )}
@@ -306,7 +306,7 @@ export default function ChatInput({
             onClick={toggleListening}
             disabled={!SpeechRecognition || isLoading}
           >
-            {isListening ? <MicOff size={20} /> : <Mic size={20} />}
+            {isListening ? <MicOff size={18} /> : <Mic size={18} />}
           </button>
 
           {isLoading && onStop ? (

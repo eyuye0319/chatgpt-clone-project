@@ -48,7 +48,7 @@ export default function ChatHeader({
               title='Open sidebar'
               onClick={onOpenSidebar}
             >
-              <PanelLeftOpen size={20} />
+              <PanelLeftOpen size={18} />
             </button>
             <button
               type='button'
@@ -56,7 +56,7 @@ export default function ChatHeader({
               title='New chat'
               onClick={onNewChat}
             >
-              <SquarePen size={20} />
+              <SquarePen size={18} />
             </button>
           </>
         )}

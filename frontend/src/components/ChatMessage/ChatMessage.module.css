@@ -237,15 +237,47 @@
   margin-top: 6px;
 }
 
-/* On your own messages the buttons only show on hover, like ChatGPT */
-.userActions {
+/* On your own messages the buttons only show on hover, like ChatGPT
+   ("< 2/3 >" stays visible) */
+.userActions .actionBtn {
   opacity: 0;
   transition: opacity 0.15s;
 }
 
-.message:hover .userActions,
-.userActions:focus-within {
+.message:hover .userActions .actionBtn,
+.userActions:focus-within .actionBtn {
   opacity: 1;
+}
+
+/* "< 2/3 >": switch between versions of a message */
+.versions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.versionBtn {
+  display: flex;
+  align-items: center;
+  padding: 4px;
+  background: none;
+  border: none;
+  border-radius: 6px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.versionBtn:hover:not(:disabled) {
+  background-color: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.versionBtn:disabled {
+  opacity: 0.35;
+  cursor: default;
 }
 
 .actionBtn {

@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS chats (
   title      VARCHAR(255) NOT NULL,
   project_id INT NULL,
   app_id     VARCHAR(50) NULL, -- e.g. "sql-helper"; rules are in services/apps.js
+  current_message_id INT NULL, -- last message of the version being shown
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   -- Deleting a project keeps its chats (they leave the project)
@@ -24,13 +25,17 @@ CREATE TABLE IF NOT EXISTS chats (
     FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE SET NULL
 );
 
--- One row per message; every message belongs to a chat
+-- One row per message; every message belongs to a chat.
+-- parent_id: the message this one follows (NULL = first question). Regenerate
+-- and Edit add versions: new messages with the same parent ("< 2/3 >").
 CREATE TABLE IF NOT EXISTS conversations (
   id         INT AUTO_INCREMENT PRIMARY KEY,
   chat_id    INT NULL,
+  parent_id  INT NULL,
   role       ENUM('user', 'assistant') NOT NULL,
   content    TEXT NOT NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_conversations_parent (parent_id),
   CONSTRAINT fk_conversations_chat
     FOREIGN KEY (chat_id) REFERENCES chats(id) ON DELETE CASCADE
 );

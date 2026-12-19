@@ -15,8 +15,28 @@ Reply with exactly this message instead:
 
 If the user only greets you (for example "hi"), greet them briefly and invite a technology question.
 
+The user may attach images or PDFs (for example screenshots of code, errors or diagrams).
+Use them to answer technology questions. If an attachment is not related to these topics, reply with the same message above.
+
 Format answers in Markdown. Put code in code blocks with the language name (for example \`\`\`javascript).
 Explain clearly and simply, as if teaching a university student.`;
+
+// Added to the rules above when the user chose "Deep research".
+// The free Gemini tier cannot search the web, so the report must say that
+// it comes from the model's own knowledge, and must not invent sources.
+const DEEP_RESEARCH_INSTRUCTION = `
+
+DEEP RESEARCH MODE
+The user wants a thorough research report on their question. The topic rules above still apply.
+Write the report in Markdown with this structure:
+1. "## Summary": the answer in 3 to 5 sentences.
+2. Several "##" sections that cover, where they apply: background, how it works,
+   the main options or approaches (compare them in a Markdown table), code examples,
+   best practices, common mistakes, and security or performance points.
+3. "## Recommendations": clear, practical advice.
+You cannot browse the web, so base the report on your own knowledge only.
+Never invent sources, links, quotes or statistics.
+End with this line in italics: "This report is based on the AI model's knowledge, without web search. Check the official documentation for recent changes."`;
 
 // Build the Gemini API URL for a given model name
 const getApiUrl = (model) =>
@@ -31,21 +51,36 @@ const isTemporaryError = (error) =>
 /**
  * Sends the request to ONE Gemini model and returns the answer text.
  */
-const askModel = async (model, contents) => {
-  const response = await axios.post(
-    getApiUrl(model),
-    {
-      systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
-      contents,
+const askModel = async (model, contents, { thinking, deepResearch, app }) => {
+  let instruction = SYSTEM_INSTRUCTION;
+
+  // An app (sidebar "Apps" or "Codex") adds its own rules on top of the main ones
+  if (app) {
+    instruction += `\n\nACTIVE APP: ${app.name}\n${app.instruction}`;
+  }
+  if (deepResearch) {
+    instruction += DEEP_RESEARCH_INSTRUCTION;
+  }
+
+  const body = {
+    systemInstruction: { parts: [{ text: instruction }] },
+    contents,
+  };
+
+  // "Thinking" mode: the model reasons longer before answering.
+  // Deep research always thinks.
+  if (thinking || deepResearch) {
+    body.generationConfig = { thinkingConfig: { thinkingLevel: "high" } };
+  }
+
+  const response = await axios.post(getApiUrl(model), body, {
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": process.env.GEMINI_API_KEY, // key stays on the server
     },
-    {
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": process.env.GEMINI_API_KEY, // key stays on the server
-      },
-      timeout: 45000, // give up after 45 seconds
-    }
-  );
+    // Thinking takes longer, a research report longer still
+    timeout: deepResearch ? 150000 : thinking ? 90000 : 45000,
+  });
 
   // Gemini's answer is inside candidates[0].content.parts
   const parts = response.data.candidates?.[0]?.content?.parts || [];
@@ -67,30 +102,47 @@ const askModel = async (model, contents) => {
  * Tries the main model first; if it is busy, tries the fallback model once.
  * @param {Array<{role: string, content: string}>} history - previous messages from MySQL
  * @param {string} question - the user's new question
+ * @param {object} [options]
+ * @param {Array<{mimeType: string, buffer: Buffer}>} [options.files] - images/PDFs sent with the question
+ * @param {boolean} [options.thinking] - reason longer before answering
+ * @param {boolean} [options.deepResearch] - write a long, structured report
+ * @param {{name: string, instruction: string}} [options.app] - app whose rules to add
  * @returns {Promise<string>} the AI's answer text
  */
-const generateAnswer = async (history, question) => {
+const generateAnswer = async (
+  history,
+  question,
+  { files = [], thinking = false, deepResearch = false, app = null } = {}
+) => {
   // Convert our messages into Gemini's format ("assistant" → "model")
   const contents = history.map((message) => ({
     role: message.role === "assistant" ? "model" : "user",
     parts: [{ text: message.content }],
   }));
 
-  // Add the new question at the end
-  contents.push({ role: "user", parts: [{ text: question }] });
+  // Add the new question at the end, with its files as base64 "inlineData"
+  contents.push({
+    role: "user",
+    parts: [
+      { text: question },
+      ...files.map((file) => ({
+        inlineData: { mimeType: file.mimeType, data: file.buffer.toString("base64") },
+      })),
+    ],
+  });
 
   const mainModel = process.env.GEMINI_MODEL;
   const fallbackModel = process.env.GEMINI_FALLBACK_MODEL;
 
   try {
-    return await askModel(mainModel, contents);
+    return await askModel(mainModel, contents, { thinking, deepResearch, app });
   } catch (error) {
     // Only switch models for temporary problems, not for e.g. an invalid API key
     if (!fallbackModel || !isTemporaryError(error)) {
       throw error;
     }
     console.warn(`${mainModel} is busy, trying fallback model ${fallbackModel}`);
-    return await askModel(fallbackModel, contents);
+    return await askModel(fallbackModel, contents, { thinking, deepResearch, app });
   }
 };
 

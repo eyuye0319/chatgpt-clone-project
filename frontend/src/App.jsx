@@ -1,63 +1,357 @@
 import { useState, useEffect, useRef } from 'react';
-import axios from 'axios';
+import {
+  createProject,
+  deleteChat,
+  deleteProject,
+  getApps,
+  getChats,
+  getConversations,
+  getProjects,
+  moveChatToProject,
+  renameChat,
+  renameProject,
+  sendQuestion,
+} from './api/chatApi';
 import Sidebar from './components/Sidebar/Sidebar';
 import ChatHeader from './components/ChatHeader/ChatHeader';
 import MessageList from './components/MessageList/MessageList';
 import ChatInput from './components/ChatInput/ChatInput';
+import ImageGallery from './components/ImageGallery/ImageGallery';
+import ProjectView from './components/ProjectView/ProjectView';
+import AppsPage from './components/AppsPage/AppsPage';
+import CodexPage from './components/CodexPage/CodexPage';
 import './App.css';
 
-const API_BASE_URL = 'http://localhost:3777/api';
-
 function App() {
+  const [chats, setChats] = useState([]); // list shown in the sidebar
+  const [activeChatId, setActiveChatId] = useState(null); // null = new chat
   const [conversations, setConversations] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
+  // What the main area shows: 'chat', 'images' (the gallery), 'project', 'apps' or 'codex'
+  const [view, setView] = useState('chat');
+  const [apps, setApps] = useState(null); // ready-made helpers; null = loading
+  const [appsError, setAppsError] = useState(false);
+  const [activeAppId, setActiveAppId] = useState(null); // app for the next new chat
+  const [projects, setProjects] = useState([]);
+  const [activeProjectId, setActiveProjectId] = useState(null); // for view 'project'
+  const [deepResearch, setDeepResearch] = useState(false); // for the next question
+  const [loadingText, setLoadingText] = useState(''); // shown while waiting
   const messagesEndRef = useRef(null);
+  // The chat the user opened last. A slow request for an older chat
+  // must not overwrite the messages of the chat opened after it.
+  const latestChatRef = useRef(null);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
 
-  useEffect(() => {
-    fetchConversations();
-  }, []);
-
-  useEffect(() => {
-    scrollToBottom();
-  }, [conversations, isLoading]);
-
-  const fetchConversations = async () => {
+  // Load the messages of one chat into the message list
+  const openChat = async chatId => {
+    latestChatRef.current = chatId;
+    setActiveChatId(chatId);
     try {
-      const response = await axios.get(`${API_BASE_URL}/chat/conversations`);
-      if (response.data.success) {
-        setConversations(response.data.data.conversations);
+      const messages = await getConversations(chatId);
+      if (latestChatRef.current === chatId) {
+        setConversations(messages);
       }
     } catch (error) {
       console.error('Error fetching conversations:', error);
     }
   };
 
-  const handleSendMessage = async question => {
-    // Optimistically add user message
+  // When the page opens: load the chat list and open the most recent chat
+  useEffect(() => {
+    let cancelled = false; // React StrictMode runs effects twice in development
+
+    getChats()
+      .then(chatList => {
+        if (cancelled) return;
+        setChats(chatList);
+        if (chatList.length > 0) {
+          const firstId = chatList[0].id;
+          latestChatRef.current = firstId;
+          setActiveChatId(firstId);
+          return getConversations(firstId).then(messages => {
+            if (!cancelled && latestChatRef.current === firstId) {
+              setConversations(messages);
+            }
+          });
+        }
+      })
+      .catch(error => console.error('Error loading chats:', error));
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Projects are loaded separately: if this fails, chats still work
+  useEffect(() => {
+    let cancelled = false;
+
+    getProjects()
+      .then(list => {
+        if (!cancelled) setProjects(list);
+      })
+      .catch(error => console.error('Error loading projects:', error));
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // The Apps list is small and loaded once
+  useEffect(() => {
+    let cancelled = false;
+
+    getApps()
+      .then(list => {
+        if (!cancelled) setApps(list);
+      })
+      .catch(error => {
+        console.error('Error loading apps:', error);
+        if (!cancelled) setAppsError(true);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // While an answer is loading, switching chats is blocked,
+  // otherwise the answer would appear in the wrong chat
+  const handleSelectChat = chatId => {
+    if (isLoading) return;
+    setView('chat'); // also when coming back from the Images gallery
+    setActiveAppId(null); // an app is only chosen for a new chat
+    if (chatId === activeChatId) return;
+    setConversations([]);
+    openChat(chatId);
+  };
+
+  // "New chat": empty screen; the backend creates the chat on the first question
+  const handleNewChat = () => {
+    if (isLoading) return;
+    setView('chat');
+    setActiveAppId(null);
+    setDeepResearch(false);
+    latestChatRef.current = null;
+    setActiveChatId(null);
+    setConversations([]);
+  };
+
+  // Sidebar "Images": show the gallery instead of the chat
+  const handleOpenImages = () => {
+    if (isLoading) return;
+    setView('images');
+  };
+
+  // Sidebar "Deep research": a new chat whose first question gets a research report
+  const handleStartDeepResearch = () => {
+    if (isLoading) return;
+    handleNewChat();
+    setDeepResearch(true);
+  };
+
+  // ---- Apps and Codex ----
+
+  const handleOpenApps = () => {
+    if (isLoading) return;
+    setView('apps');
+  };
+
+  // Apps page → a new chat where the AI acts as the chosen helper
+  const handleStartApp = appId => {
+    if (isLoading) return;
+    handleNewChat();
+    setActiveAppId(appId);
+  };
+
+  // Codex page: whatever was open before, the request starts a new chat
+  const handleOpenCodex = () => {
+    if (isLoading) return;
+    latestChatRef.current = null;
+    setActiveChatId(null);
+    setConversations([]);
+    setActiveAppId(null);
+    setView('codex');
+  };
+
+  const handleRunCodex = question => {
+    handleSendMessage(question, { appId: 'codex' });
+  };
+
+  // ---- Projects ----
+
+  // Open a project's page; a question typed there starts a new chat in it
+  const handleOpenProject = projectId => {
+    if (isLoading) return;
+    latestChatRef.current = null;
+    setActiveChatId(null);
+    setConversations([]);
+    setActiveProjectId(projectId);
+    setActiveAppId(null);
+    setView('project');
+  };
+
+  const handleCreateProject = async name => {
+    try {
+      const project = await createProject(name);
+      setProjects(prev => [project, ...prev]);
+      handleOpenProject(project.id);
+    } catch (error) {
+      console.error('Error creating project:', error);
+      alert(error.response?.data?.message || 'Could not create the project.');
+    }
+  };
+
+  const handleRenameProject = async (projectId, name) => {
+    try {
+      const saved = await renameProject(projectId, name);
+      setProjects(prev =>
+        prev.map(project =>
+          project.id === projectId ? { ...project, name: saved.name } : project,
+        ),
+      );
+    } catch (error) {
+      console.error('Error renaming project:', error);
+      alert(error.response?.data?.message || 'Could not rename the project.');
+    }
+  };
+
+  // The project is deleted; its chats are kept and move back to Recents
+  const handleDeleteProject = async projectId => {
+    if (isLoading) return;
+    try {
+      await deleteProject(projectId);
+      setProjects(prev => prev.filter(project => project.id !== projectId));
+      setChats(prev =>
+        prev.map(chat =>
+          chat.project_id === projectId ? { ...chat, project_id: null } : chat,
+        ),
+      );
+      if (view === 'project' && activeProjectId === projectId) {
+        handleNewChat();
+      }
+    } catch (error) {
+      console.error('Error deleting project:', error);
+      alert(error.response?.data?.message || 'Could not delete the project.');
+    }
+  };
+
+  // "..." menu → Move to project (projectId null = remove from its project)
+  const handleMoveChat = async (chatId, projectId) => {
+    try {
+      const saved = await moveChatToProject(chatId, projectId);
+      setChats(prev =>
+        prev.map(chat =>
+          chat.id === chatId ? { ...chat, project_id: saved.project_id } : chat,
+        ),
+      );
+    } catch (error) {
+      console.error('Error moving chat:', error);
+      alert(error.response?.data?.message || 'Could not move the chat.');
+    }
+  };
+
+  // ---- Chats ----
+
+  // "..." menu → Rename: save the new title, then show it in the list
+  const handleRenameChat = async (chatId, title) => {
+    try {
+      const saved = await renameChat(chatId, title);
+      setChats(prev =>
+        prev.map(chat => (chat.id === chatId ? { ...chat, title: saved.title } : chat)),
+      );
+    } catch (error) {
+      console.error('Error renaming chat:', error);
+      alert(error.response?.data?.message || 'Could not rename the chat.');
+    }
+  };
+
+  // "..." menu → Delete (after "Delete chat?" was confirmed)
+  const handleDeleteChat = async chatId => {
+    if (isLoading) return; // the answer being written may belong to this chat
+    try {
+      await deleteChat(chatId);
+      setChats(prev => prev.filter(chat => chat.id !== chatId));
+      // The open chat was deleted: show an empty new chat instead
+      if (chatId === activeChatId) {
+        latestChatRef.current = null;
+        setActiveChatId(null);
+        setConversations([]);
+      }
+    } catch (error) {
+      console.error('Error deleting chat:', error);
+      alert(error.response?.data?.message || 'Could not delete the chat.');
+    }
+  };
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [conversations, isLoading, view]);
+
+  // options from the "+" menu: { attachments: [{name, mimeType, data, previewUrl}], thinking }
+  const handleSendMessage = async (
+    question,
+    { attachments = [], thinking = false, appId: requestedAppId = null } = {},
+  ) => {
+    // An app only applies when a new chat starts; an existing chat keeps its own
+    const appId = activeChatId ? null : requestedAppId || activeAppId;
+    setActiveAppId(null);
+    // Typed on a project's page → the new chat is created inside that project
+    const projectId = view === 'project' ? activeProjectId : null;
+    // Deep research is used for this one question, then turned off (like ChatGPT)
+    const research = deepResearch;
+    setDeepResearch(false);
+    setView('chat');
+    setLoadingText(research ? 'Researching... a report can take a minute.' : '');
+
+    // Optimistically add user message (files shown from their local preview links)
     const tempUserMessage = {
       id: Date.now(),
       role: 'user',
       content: question,
+      attachments: attachments.map((file, index) => ({
+        id: `temp-${index}`,
+        name: file.name,
+        mimeType: file.mimeType,
+        previewUrl: file.previewUrl,
+      })),
     };
     setConversations(prev => [...prev, tempUserMessage]);
     setIsLoading(true);
 
     try {
-      const response = await axios.post(`${API_BASE_URL}/chat/conversations`, {
-        question,
-      });
-      if (response.data.success) {
-        const { userConversation, assistantConversation } = response.data.data;
-        // Replace temp message with real ones
-        setConversations(prev => {
-          const filtered = prev.filter(msg => msg.id !== tempUserMessage.id);
-          return [...filtered, userConversation, assistantConversation];
+      // activeChatId null → the backend creates a new chat for this question
+      const { chat, userConversation, assistantConversation } =
+        await sendQuestion(question, activeChatId, {
+          // only what the backend needs (not the local preview link)
+          attachments: attachments.map(({ name, mimeType, data }) => ({
+            name,
+            mimeType,
+            data,
+          })),
+          thinking,
+          deepResearch: research,
+          projectId,
+          appId,
         });
-      }
+      // Replace temp message with real ones
+      setConversations(prev => {
+        const filtered = prev.filter(msg => msg.id !== tempUserMessage.id);
+        return [...filtered, userConversation, assistantConversation];
+      });
+      // The saved files are now loaded from the server: free the local previews
+      attachments.forEach(file => URL.revokeObjectURL(file.previewUrl));
+      // A new chat now has an id; keep it open for the next question
+      latestChatRef.current = chat.id;
+      setActiveChatId(chat.id);
+      // Refresh Recents: shows the new chat / moves this chat to the top.
+      // Not awaited: if this fails, the answer is still shown normally.
+      getChats()
+        .then(setChats)
+        .catch(error => console.error('Error refreshing chats:', error));
     } catch (error) {
       console.error('Error posting conversation:', error);
 
@@ -79,23 +373,86 @@ function App() {
     }
   };
 
+  const activeProject = projects.find(project => project.id === activeProjectId);
+  // The app chosen for the new chat that is about to start (shown as a pill)
+  const pendingApp =
+    activeChatId === null ? apps?.find(app => app.id === activeAppId) : undefined;
+
   return (
     <div className='app'>
-      <Sidebar />
+      <Sidebar
+        chats={chats}
+        activeChatId={activeChatId}
+        onSelectChat={handleSelectChat}
+        onNewChat={handleNewChat}
+        onRenameChat={handleRenameChat}
+        onDeleteChat={handleDeleteChat}
+        onMoveChat={handleMoveChat}
+        activeView={view}
+        onOpenImages={handleOpenImages}
+        onStartDeepResearch={handleStartDeepResearch}
+        onOpenApps={handleOpenApps}
+        onOpenCodex={handleOpenCodex}
+        projects={projects}
+        activeProjectId={activeProjectId}
+        onOpenProject={handleOpenProject}
+        onCreateProject={handleCreateProject}
+        onRenameProject={handleRenameProject}
+        onDeleteProject={handleDeleteProject}
+        isBusy={isLoading}
+      />
 
       <main className='chat'>
         <ChatHeader />
 
-        <MessageList
-          conversations={conversations}
-          isLoading={isLoading}
-          messagesEndRef={messagesEndRef}
-        />
+        {view === 'apps' ? (
+          <AppsPage apps={apps} hasError={appsError} onStartApp={handleStartApp} />
+        ) : view === 'codex' ? (
+          <CodexPage onRun={handleRunCodex} isLoading={isLoading} />
+        ) : view === 'images' ? (
+          // Clicking an image opens the chat it was sent in
+          <ImageGallery onOpenChat={handleSelectChat} />
+        ) : view === 'project' && activeProject ? (
+          <ProjectView
+            project={activeProject}
+            chats={chats.filter(chat => chat.project_id === activeProject.id)}
+            projects={projects}
+            onSelectChat={handleSelectChat}
+            onRenameChat={handleRenameChat}
+            onMoveChat={handleMoveChat}
+            onDeleteChat={handleDeleteChat}
+            isBusy={isLoading}
+          >
+            <ChatInput
+              handleSendMessage={handleSendMessage}
+              isLoading={isLoading}
+              deepResearch={deepResearch}
+              onDeepResearchChange={setDeepResearch}
+              placeholder={`New chat in ${activeProject.name}`}
+            />
+          </ProjectView>
+        ) : (
+          <>
+            <MessageList
+              conversations={conversations}
+              isLoading={isLoading}
+              messagesEndRef={messagesEndRef}
+              loadingText={loadingText}
+              emptyTitle={pendingApp?.name}
+              emptyText={pendingApp?.description}
+            />
 
-        <ChatInput
-          handleSendMessage={handleSendMessage}
-          isLoading={isLoading}
-        />
+            <ChatInput
+              handleSendMessage={handleSendMessage}
+              isLoading={isLoading}
+              deepResearch={deepResearch}
+              onDeepResearchChange={setDeepResearch}
+              appName={pendingApp?.name}
+              onClearApp={() => setActiveAppId(null)}
+              placeholder={pendingApp?.starter}
+            />
+          </>
+        )}
       </main>
     </div>
   );

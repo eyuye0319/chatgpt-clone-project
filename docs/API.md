@@ -6,9 +6,101 @@ All responses are JSON and include a `success` field. Errors also include a `mes
 
 ---
 
-## GET `/chat/conversations`
+## GET `/chat/chats`
 
-Returns every saved message, oldest first. The frontend calls this when the page loads to show previous conversations.
+Returns all chats, most recently used first. The sidebar shows them under **Recents**.
+
+### Query parameters
+
+| Name     | Required | Rules |
+| -------- | -------- | ----- |
+| `search` | No       | Text, at most 100 characters. Returns only chats whose title **or any message** contains it (case-insensitive). Empty or spaces only → all chats. Used by **Search chats** (Ctrl+K). |
+
+Example: `GET /chat/chats?search=docker`. `%` and `_` are searched as normal characters, and the text is passed to MySQL as a parameter, never pasted into the SQL. At most 50 results.
+
+Errors: `400` when `search` is given more than once (`?search=a&search=b`) or is longer than 100 characters.
+
+### Response `200 OK`
+
+```json
+{
+  "success": true,
+  "data": {
+    "chats": [
+      {
+        "id": 3,
+        "title": "What is SQL injection?",
+        "created_at": "2026-12-19T14:53:09.000Z",
+        "updated_at": "2026-12-19T14:53:09.000Z"
+      },
+      {
+        "id": 2,
+        "title": "What is a closure in JavaScript?",
+        "created_at": "2026-12-19T14:51:36.000Z",
+        "updated_at": "2026-12-19T14:52:10.000Z"
+      }
+    ]
+  }
+}
+```
+
+A chat's `title` is its first question, shortened to 50 characters. `updated_at` changes every time a question is added, which moves the chat to the top.
+
+---
+
+## PATCH `/chat/chats/:id`
+
+Renames a chat and/or moves it into or out of a project (sidebar **"..." → Rename** and **"..." → Move to project**). The chat keeps its place in Recents: `updated_at` does not change.
+
+### Request body
+
+Send `title`, `projectId`, or both:
+
+```json
+{ "title": "Docker basics" }
+{ "projectId": 3 }
+{ "projectId": null }
+```
+
+| Field       | Rules |
+| ----------- | ----- |
+| `title`     | Text, at most 100 characters. Extra spaces and line breaks are collapsed into single spaces. |
+| `projectId` | A project id moves the chat into that project; `null` takes it out (back to Recents). |
+
+### Response `200 OK`
+
+```json
+{
+  "success": true,
+  "data": { "chat": { "id": 5, "title": "Docker basics", "project_id": 3 } }
+}
+```
+
+Errors: `400` for an invalid id, title or projectId, or when neither field is sent; `404` when the chat or the project does not exist.
+
+---
+
+## DELETE `/chat/chats/:id`
+
+Deletes a chat with **all its messages and attached files** (sidebar **"..." → Delete**, after a "Delete chat?" confirmation). MySQL removes the messages and files through `ON DELETE CASCADE`.
+
+### Response `200 OK`
+
+```json
+{ "success": true, "message": "Chat deleted." }
+```
+
+Errors: `400` for an invalid id, `404` when the chat does not exist.
+
+---
+
+## GET `/chat/conversations?chatId=2`
+
+Returns the messages of one chat, oldest first. The frontend calls this when the page loads (for the most recent chat) and when a chat is clicked in the sidebar.
+
+| Query     | Required | Description                                                  |
+| --------- | -------- | ------------------------------------------------------------ |
+| `chatId`  | No       | Positive whole number. Without it, all messages of all chats are returned. |
 
 ### Response `200 OK`
 
@@ -51,13 +143,22 @@ Sends a question to the AI, saves the question and the answer, and returns both.
 
 ```json
 {
-  "question": "What is a closure in JavaScript?"
+  "question": "What is a closure in JavaScript?",
+  "chatId": 2
 }
 ```
 
-| Field      | Type   | Rules                                  |
-| ---------- | ------ | -------------------------------------- |
-| `question` | string | Required, not empty, max 4000 characters |
+| Field      | Type   | Rules                                                         |
+| ---------- | ------ | ------------------------------------------------------------- |
+| `question` | string | Required, not empty, max 10,000 characters (room for pasted code) |
+| `chatId`   | number | Optional. Adds the question to this chat. Without it (or `null`), a **new chat** is created, titled after the question. |
+| `attachments` | array | Optional, up to 3 files: `[{ "name": "error.png", "mimeType": "image/png", "data": "<base64>" }]`. PNG, JPEG, WebP or PDF, max 5 MB each. |
+| `thinking` | boolean | Optional. `true` makes the model think longer before answering ("Thinking" in the + menu). |
+| `deepResearch` | boolean | Optional. `true` asks for a long, structured research report ("Deep research" in the sidebar or the + menu). Always thinks; no web search. |
+| `appId` | string | Optional. Only used when a new chat is created: the chat starts with this app (an id from `GET /chat/apps`, or `"codex"` for the Codex page) and keeps it for all follow-up questions. `400 Unknown app.` for any other value. |
+| `projectId` | number | Optional. Only used when a new chat is created (no `chatId`): the chat is created inside this project. `404` if the project does not exist. |
+
+Only the history of the same chat is sent to Gemini as context, so separate chats do not mix. Files are sent to Gemini with the question they belong to, and saved in MySQL. In the response and in GET, each user message has an `attachments` list of `{ id, name, mimeType }` (no file bytes).
 
 ### Response `201 Created`
 
@@ -65,6 +166,10 @@ Sends a question to the AI, saves the question and the answer, and returns both.
 {
   "success": true,
   "data": {
+    "chat": {
+      "id": 2,
+      "title": "What is a closure in JavaScript?"
+    },
     "userConversation": {
       "id": 19,
       "role": "user",
@@ -79,7 +184,103 @@ Sends a question to the AI, saves the question and the answer, and returns both.
 }
 ```
 
+`chat` is the chat the messages were saved in: the existing one, or the new one. The frontend keeps that chat open for the next question.
+
 Off-topic questions also return `201`; the assistant's `content` is the polite rejection message.
+
+---
+
+## GET `/chat/attachments/:id`
+
+Returns a saved file itself (not JSON), with its original `Content-Type`. The frontend uses this URL in `<img src>` for images and as a link for PDFs.
+
+---
+
+## GET `/chat/images`
+
+Lists every **image** attached in any chat (PDFs are left out), newest first, at most 200. The sidebar's **Images** page shows them as a gallery; clicking one opens its chat. Only file information is returned: each image itself is loaded from `GET /chat/attachments/:id`.
+
+### Response `200 OK`
+
+```json
+{
+  "success": true,
+  "data": {
+    "images": [
+      {
+        "id": 3,
+        "name": "error.png",
+        "mimeType": "image/png",
+        "createdAt": "2026-12-19T16:30:46.000Z",
+        "chatId": 11,
+        "chatTitle": "What does this error mean?"
+      }
+    ]
+  }
+}
+```
+
+---
+
+## GET `/chat/apps`
+
+The ready-made helpers of the **Apps** page. Each app's rules for the AI stay on the server (`backend/services/apps.js`); only these fields are sent:
+
+```json
+{
+  "success": true,
+  "data": {
+    "apps": [
+      {
+        "id": "sql-helper",
+        "name": "SQL Helper",
+        "description": "Writes and explains MySQL queries.",
+        "icon": "database",
+        "starter": "Describe the data you need, or paste a query"
+      }
+    ]
+  }
+}
+```
+
+Apps: Code Explainer, SQL Helper, Regex Builder, Commit Message Writer, Interview Coach, README Writer. The `codex` app (used by the Codex page) is not listed.
+
+---
+
+## Projects
+
+Projects are folders that group chats (sidebar **Projects**). Chats inside a project are listed on the project's page instead of in Recents.
+
+### GET `/chat/projects`
+
+All projects, newest first, with their number of chats.
+
+```json
+{
+  "success": true,
+  "data": {
+    "projects": [
+      { "id": 3, "name": "Final year project", "created_at": "2026-12-19T16:41:28.000Z", "chat_count": 2 }
+    ]
+  }
+}
+```
+
+### POST `/chat/projects` → `201 Created`
+
+Body: `{ "name": "Final year project" }`. The name is required, is text, and is at most 100 characters. Returns `{ "project": { "id", "name", "chat_count": 0 } }`.
+
+### PATCH `/chat/projects/:id`
+
+Renames a project. Body: `{ "name": "New name" }`. Returns `{ "project": { "id", "name" } }`.
+
+### DELETE `/chat/projects/:id`
+
+Deletes the project **but keeps its chats**: they move back to Recents (in one database transaction). Returns `{ "success": true, "message": "Project deleted. Its chats were moved back to Recents." }`.
+
+Errors for all project routes: `400` for an invalid id or name, `404` when the project does not exist.
+
+To start a chat inside a project, send `projectId` with the first question (see `POST /chat/conversations`). To move an existing chat, use `PATCH /chat/chats/:id` with `projectId`.
 
 ---
 
@@ -90,8 +291,14 @@ Off-topic questions also return `201`; the assistant's `content` is the polite r
 | 400    | `question` missing                     | `Question is required.`                                            |
 | 400    | `question` is not a string             | `Question must be text.`                                           |
 | 400    | `question` is empty or only spaces     | `Question cannot be empty.`                                        |
-| 400    | `question` longer than 4000 characters | `Question is too long (maximum 4000 characters).`                  |
+| 400    | `question` longer than 10,000 characters | `Question is too long (maximum 10000 characters).`               |
 | 400    | Request body is not valid JSON         | `Invalid JSON in request body.`                                    |
+| 400    | `chatId` is not a positive whole number | `chatId must be a positive number.`                                |
+| 404    | `chatId` does not exist                | `Chat not found.`                                                  |
+| 400    | Too many files, wrong type, empty, invalid or over 5 MB | e.g. `a.exe: only PNG, JPEG, WebP images and PDF files are supported.` |
+| 400    | `thinking` is not `true`/`false`       | `thinking must be true or false.`                                  |
+| 404    | Attachment id does not exist           | `Attachment not found.`                                            |
+| 413    | Request body larger than 25 MB         | `The request is too large. Attach smaller files.`                  |
 | 404    | Unknown URL                            | `Route not found: <METHOD> <URL>`                                  |
 | 502    | Gemini failed (main and fallback model) | `The AI service is not available right now. Please try again.`     |
 | 500    | Database or other unexpected error     | `Something went wrong on the server. Please try again later.`      |

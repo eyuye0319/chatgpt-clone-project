@@ -1,0 +1,52 @@
+/* Takes the place of the messages and the input box */
+.page {
+  flex: 1;
+  overflow-y: auto;
+  padding: 48px 0 24px;
+}
+
+.inner {
+  max-width: 800px;
+  margin: 0 auto;
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 24px;
+  font-size: 28px;
+  font-weight: 600;
+}
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.listTitle {
+  margin: 8px 24px 8px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 24px;
+}
+
+.chatIcon {
+  flex-shrink: 0;
+  color: var(--text-secondary);
+}
+
+.note {
+  margin: 0 24px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}

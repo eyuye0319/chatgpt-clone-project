@@ -7,7 +7,7 @@ The code lives in `backend/services/geminiService.js` and is called from `create
 ```
 POST /api/chat/conversations  { "question": "..." }
   1. Validate the question (400 if missing, empty, not text or too long)
-  2. Load the last 10 messages from MySQL (context)
+  2. Load the last 10 messages of the same chat from MySQL (context)
   3. Send system instruction + history + question to Gemini
   4. Save the question and the answer in MySQL
   5. Return both messages (201)
@@ -40,7 +40,40 @@ Gemini is **stateless**: it does not remember earlier requests. To support follo
 
 - The database stores the AI's role as `assistant`; Gemini calls it `model`, so the service converts it.
 - Only the last 10 messages are sent, to keep requests fast and within free-tier limits.
+- History comes only from the **same chat**. A new chat starts with no history, so separate chats never mix topics.
 - History must start with a `user` message, so leading `assistant` messages are dropped.
+
+## Attached files and Thinking (the "+" menu)
+
+**Files.** Images and PDFs travel from the browser as base64 text. The backend checks them (type, size, count), then adds each one to the question as an `inlineData` part:
+
+```json
+{
+  "role": "user",
+  "parts": [
+    { "text": "Why does this code crash?" },
+    { "inlineData": { "mimeType": "image/png", "data": "iVBORw0KGgo..." } }
+  ]
+}
+```
+
+Gemini reads the image or PDF together with the text. The system instruction also covers files: a screenshot of code or an error is answered, an off-topic picture gets the polite rejection. Files are saved in the `attachments` table, but only the newest question's files are sent to Gemini; earlier messages are sent as text only, to keep requests small.
+
+**Thinking.** When Thinking is on, the request adds:
+
+```json
+{ "generationConfig": { "thinkingConfig": { "thinkingLevel": "high" } } }
+```
+
+The model then reasons longer before answering (better for tricky questions, but slower), so the timeout is raised from 45 to 90 seconds.
+
+**Deep research.** Chosen in the sidebar or the + menu, for one question. It adds a second block of rules to the system instruction that asks for a structured Markdown report: a summary, sections (background, how it works, a comparison table, code examples, best practices, common mistakes) and recommendations. Thinking is always on, and the timeout is 150 seconds.
+
+ChatGPT's Deep research searches the web, but Google Search grounding is not in the Gemini free tier. So the rules tell the model to use only its own knowledge, **never to invent sources, links or statistics**, and to end with: *"This report is based on the AI model's knowledge, without web search. Check the official documentation for recent changes."* The topic rules still apply: an off-topic research question gets the normal rejection.
+
+**Apps and Codex.** An app is a ready-made helper (for example SQL Helper or Regex Builder). Its rules are added to the system instruction under `ACTIVE APP: <name>`. The rules are stored only in `backend/services/apps.js`: the browser sends just an app id from a fixed list, so a user cannot send their own instructions to the model this way. The chat saves its `app_id`, so follow-up questions use the same app. The Codex page uses a hidden `codex` app, a code reviewer that shows complete corrected code and lists its changes. It builds a request like *"Find bugs and security problems in this code and show the fixed version"* followed by the code in a fenced block. The code is only read by the model, never run.
+
+**Not available on the free tier.** Testing the API key showed that image generation (`limit: 0`) and Google Search grounding (429) are not included in the free tier, so these menu items are shown disabled instead of pretending to work.
 
 ## Model selection and fallback
 

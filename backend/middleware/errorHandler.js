@@ -13,6 +13,14 @@ const errorHandler = (err, req, res, next) => {
   console.error("Error:", err.message);
 
   // Invalid JSON sent by the client (e.g. a missing quote or comma)
+  // Request body bigger than the limit set in app.js
+  if (err.type === "entity.too.large") {
+    return res.status(413).json({
+      success: false,
+      message: "The request is too large. Attach smaller files.",
+    });
+  }
+
   if (err.type === "entity.parse.failed") {
     return res.status(400).json({
       success: false,

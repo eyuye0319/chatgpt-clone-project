@@ -60,6 +60,120 @@ check "POST non-text question" 400 \
   -H "Content-Type: application/json" \
   -d '{"question":123}'
 
+check "GET chats" 200 \
+  "$BASE_URL/api/chat/chats"
+
+check_body "GET chats returns a chats list" '"chats":\[' \
+  "$BASE_URL/api/chat/chats"
+
+check "GET chats with search" 200 \
+  "$BASE_URL/api/chat/chats?search=closure"
+
+check_body "Search with no match returns an empty list" '"chats":\[\]' \
+  "$BASE_URL/api/chat/chats?search=no-such-chat-xyz"
+
+check "Search given twice" 400 \
+  "$BASE_URL/api/chat/chats?search=a&search=b"
+
+check "Search too long" 400 \
+  "$BASE_URL/api/chat/chats?search=$(printf 'a%.0s' $(seq 1 101))"
+
+check "Rename unknown chat" 404 \
+  -X PATCH "$BASE_URL/api/chat/chats/999999" \
+  -H "Content-Type: application/json" \
+  -d '{"title":"New title"}'
+
+check "Rename with empty title" 400 \
+  -X PATCH "$BASE_URL/api/chat/chats/999999" \
+  -H "Content-Type: application/json" \
+  -d '{"title":"   "}'
+
+check "Rename with invalid id" 400 \
+  -X PATCH "$BASE_URL/api/chat/chats/abc" \
+  -H "Content-Type: application/json" \
+  -d '{"title":"New title"}'
+
+check "Delete unknown chat" 404 \
+  -X DELETE "$BASE_URL/api/chat/chats/999999"
+
+check "Delete with invalid id" 400 \
+  -X DELETE "$BASE_URL/api/chat/chats/0"
+
+check "GET conversations of unknown chat" 404 \
+  "$BASE_URL/api/chat/conversations?chatId=999999"
+
+check "GET conversations with invalid chatId" 400 \
+  "$BASE_URL/api/chat/conversations?chatId=abc"
+
+check "POST into unknown chat" 404 \
+  -X POST "$BASE_URL/api/chat/conversations" \
+  -H "Content-Type: application/json" \
+  -d '{"question":"What is HTTP?","chatId":999999}'
+
+check "POST unsupported file type" 400 \
+  -X POST "$BASE_URL/api/chat/conversations" \
+  -H "Content-Type: application/json" \
+  -d '{"question":"hi","attachments":[{"name":"a.exe","mimeType":"application/x-msdownload","data":"aGk="}]}'
+
+check "POST invalid thinking flag" 400 \
+  -X POST "$BASE_URL/api/chat/conversations" \
+  -H "Content-Type: application/json" \
+  -d '{"question":"hi","thinking":"yes"}'
+
+check "GET images" 200 \
+  "$BASE_URL/api/chat/images"
+
+check_body "GET images returns an images list" '"images":\[' \
+  "$BASE_URL/api/chat/images"
+
+check "GET projects" 200 \
+  "$BASE_URL/api/chat/projects"
+
+check_body "GET projects returns a projects list" '"projects":\[' \
+  "$BASE_URL/api/chat/projects"
+
+check "Create project with empty name" 400 \
+  -X POST "$BASE_URL/api/chat/projects" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"   "}'
+
+check "Rename unknown project" 404 \
+  -X PATCH "$BASE_URL/api/chat/projects/999999" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"New name"}'
+
+check "Delete project with invalid id" 400 \
+  -X DELETE "$BASE_URL/api/chat/projects/abc"
+
+check "Move chat to invalid projectId" 400 \
+  -X PATCH "$BASE_URL/api/chat/chats/999999" \
+  -H "Content-Type: application/json" \
+  -d '{"projectId":"abc"}'
+
+check "POST into unknown project" 404 \
+  -X POST "$BASE_URL/api/chat/conversations" \
+  -H "Content-Type: application/json" \
+  -d '{"question":"What is Git?","projectId":999999}'
+
+check "POST invalid deepResearch flag" 400 \
+  -X POST "$BASE_URL/api/chat/conversations" \
+  -H "Content-Type: application/json" \
+  -d '{"question":"What is Git?","deepResearch":"yes"}'
+
+check "GET apps" 200 \
+  "$BASE_URL/api/chat/apps"
+
+check_body "GET apps returns an apps list" '"apps":\[' \
+  "$BASE_URL/api/chat/apps"
+
+check "POST with unknown app" 400 \
+  -X POST "$BASE_URL/api/chat/conversations" \
+  -H "Content-Type: application/json" \
+  -d '{"question":"What is Git?","appId":"spotify"}'
+
+check "GET unknown attachment" 404 \
+  "$BASE_URL/api/chat/attachments/999999"
+
 check "Unknown route" 404 \
   "$BASE_URL/api/hello"
 

@@ -1,0 +1,38 @@
+.input {
+  width: 100%;
+  margin-bottom: 24px;
+  padding: 10px 14px;
+  background-color: var(--bg-main);
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  outline: none;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 15px;
+}
+
+.input:focus {
+  border-color: #6b7280;
+}
+
+/* White main button, like ChatGPT's "Create project" */
+.primary {
+  padding: 8px 16px;
+  background-color: var(--text-primary);
+  color: #171717;
+  border: none;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.primary:hover:not(:disabled) {
+  background-color: #fff;
+}
+
+.primary:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}

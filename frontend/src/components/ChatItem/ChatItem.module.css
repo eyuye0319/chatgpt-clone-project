@@ -1,0 +1,137 @@
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  border-radius: 8px;
+  transition: background-color 0.2s;
+}
+
+.row:hover,
+.active,
+.menuOpen {
+  background-color: var(--bg-hover);
+}
+
+.link {
+  flex: 1;
+  min-width: 0; /* lets the title shrink and end with "..." */
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  color: var(--text-primary);
+  text-decoration: none;
+  font-size: 14px;
+}
+
+/* Long titles end with "..." instead of wrapping */
+.title {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* "..." button: only shown on hover, on the open chat, or while its menu is open */
+.moreBtn {
+  display: flex;
+  align-items: center;
+  margin-right: 6px;
+  padding: 2px;
+  background: none;
+  border: none;
+  border-radius: 6px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  opacity: 0;
+}
+
+.row:hover .moreBtn,
+.active .moreBtn,
+.menuOpen .moreBtn,
+.moreBtn:focus-visible {
+  opacity: 1;
+}
+
+.moreBtn:hover {
+  color: var(--text-primary);
+}
+
+.menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 20;
+  min-width: 180px;
+  max-width: 240px;
+  padding: 6px;
+  background-color: #303030;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  display: flex;
+  flex-direction: column;
+}
+
+.menuItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  background: none;
+  border: none;
+  border-radius: 8px;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.menuItem:hover {
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+/* "Move to project" page of the menu */
+.menuBack {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.menuLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.menuArrow {
+  margin-left: auto;
+  color: var(--text-secondary);
+}
+
+.menuNote {
+  padding: 8px 10px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.danger {
+  color: #f87171;
+}
+
+/* Rename: the title becomes a text box */
+.input {
+  flex: 1;
+  min-width: 0;
+  margin: 4px;
+  padding: 4px 8px;
+  background-color: var(--bg-main);
+  border: 1px solid #6b7280;
+  border-radius: 6px;
+  outline: none;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 14px;
+}

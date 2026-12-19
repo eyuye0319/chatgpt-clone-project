@@ -14,7 +14,8 @@ const PORT = process.env.PORT || 3777;
 
 // 4. Middleware (runs on every request, in this order)
 app.use(cors()); // allow the React app to call this server
-app.use(express.json()); // read JSON request bodies into req.body
+// read JSON request bodies into req.body (25 MB: room for attached files as base64)
+app.use(express.json({ limit: "25mb" }));
 
 // 5. Routes
 app.get("/", (req, res) => {

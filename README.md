@@ -13,6 +13,7 @@ The React frontend was provided by Evangadi Education. This project adds the bac
 - Follow-up questions understand earlier messages in the same chat.
 - **Multiple chats:** "New chat" starts a fresh conversation, and the sidebar's **Recents** list reopens earlier chats. Each chat is titled after its first question.
 - **Search chats** (sidebar or **Ctrl+K**): finds chats by title or by words in their messages.
+- **Images:** a gallery of every image attached in your chats; click one to open its chat.
 - **Rename and delete chats** from the **"..."** menu next to each chat, like ChatGPT. Deleting asks first and also removes the chat's messages and files.
 - **"+" menu like ChatGPT:**
   - **Add photos & files:** attach up to 3 images (PNG, JPEG, WebP) or PDFs, for example a screenshot of an error, and ask about them.
@@ -66,6 +67,7 @@ chatgpt-clone/
 | GET    | `/api/chat/chats?search=docker` | List chats, most recent first (`search` is optional) |
 | PATCH  | `/api/chat/chats/:id`      | Rename a chat: `{ "title": "..." }`       |
 | DELETE | `/api/chat/chats/:id`      | Delete a chat with its messages and files  |
+| GET    | `/api/chat/images`         | List attached images for the gallery       |
 | GET    | `/api/chat/conversations?chatId=2` | Get the messages of one chat       |
 | POST   | `/api/chat/conversations`  | Send `{ "question": "...", "chatId": 2 }`, get AI reply (no `chatId` = new chat) |
 

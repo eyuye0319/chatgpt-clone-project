@@ -186,6 +186,32 @@ Returns a saved file itself (not JSON), with its original `Content-Type`. The fr
 
 ---
 
+## GET `/chat/images`
+
+Lists every **image** attached in any chat (PDFs are left out), newest first, at most 200. The sidebar's **Images** page shows them as a gallery; clicking one opens its chat. Only file information is returned: each image itself is loaded from `GET /chat/attachments/:id`.
+
+### Response `200 OK`
+
+```json
+{
+  "success": true,
+  "data": {
+    "images": [
+      {
+        "id": 3,
+        "name": "error.png",
+        "mimeType": "image/png",
+        "createdAt": "2026-12-19T16:30:46.000Z",
+        "chatId": 11,
+        "chatTitle": "What does this error mean?"
+      }
+    ]
+  }
+}
+```
+
+---
+
 ## Errors
 
 | Status | When                                   | `message`                                                          |

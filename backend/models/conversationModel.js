@@ -19,21 +19,27 @@ const findByChat = async (chatId) => {
   return rows;
 };
 
-// Get the newest `limit` messages, returned oldest first
-const findRecent = async (limit) => {
+// Get the newest `limit` messages of a chat, returned oldest first
+// (without chatId: the newest messages of all chats)
+const findRecent = async (limit, chatId = null) => {
   // "?" is a placeholder: mysql2 inserts the value safely (no SQL injection)
-  const [rows] = await db.query(
-    "SELECT role, content FROM conversations ORDER BY id DESC LIMIT ?",
-    [limit]
-  );
+  const [rows] = chatId
+    ? await db.query(
+        "SELECT role, content FROM conversations WHERE chat_id = ? ORDER BY id DESC LIMIT ?",
+        [chatId, limit]
+      )
+    : await db.query(
+        "SELECT role, content FROM conversations ORDER BY id DESC LIMIT ?",
+        [limit]
+      );
   return rows.reverse(); // newest-first → oldest-first
 };
 
-// Save one message and return it with its new id
-const create = async (role, content) => {
+// Save one message (optionally inside a chat) and return it with its new id
+const create = async (role, content, chatId = null) => {
   const [result] = await db.query(
-    "INSERT INTO conversations (role, content) VALUES (?, ?)",
-    [role, content]
+    "INSERT INTO conversations (chat_id, role, content) VALUES (?, ?, ?)",
+    [chatId, role, content]
   );
   return { id: result.insertId, role, content };
 };

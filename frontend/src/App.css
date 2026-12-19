@@ -1,10 +1,11 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap');
 
 :root {
-  --bg-sidebar: #171717;
-  --bg-main: #212121;
-  --bg-input: #2f2f2f;
-  --bg-hover: #2f2f2f;
+  /* Dark theme: black, like ChatGPT */
+  --bg-sidebar: #000000;
+  --bg-main: #000000;
+  --bg-input: #1f1f1f;
+  --bg-hover: #1f1f1f;
   --text-primary: #ececec;
   --text-secondary: #b4b4b4;
   --border-color: rgba(255, 255, 255, 0.1);
@@ -57,6 +58,19 @@ body {
   display: flex;
   height: 100vh;
   width: 100vw;
+}
+
+/* Messages + input. In a new, empty chat both sit in the middle. */
+.chatBody {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.chatBodyEmpty {
+  justify-content: center;
+  padding-bottom: 12vh;
 }
 
 /* Main Chat Area */

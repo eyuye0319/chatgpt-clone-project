@@ -153,7 +153,7 @@
   overflow: auto;
   font-size: 85%;
   line-height: 1.45;
-  background-color: #0d0d0d;
+  background-color: #171717; /* stands out on the black page */
   color: #ececec; /* code boxes stay dark in the light theme too */
   border-radius: 6px;
   margin-bottom: 16px;
@@ -302,7 +302,7 @@
 .codeBlock {
   margin-bottom: 16px;
   overflow: hidden;
-  background-color: #0d0d0d;
+  background-color: #171717; /* stands out on the black page */
   color: #ececec; /* code boxes stay dark in the light theme too */
   border-radius: 8px;
   font-size: 85%;

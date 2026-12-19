@@ -96,8 +96,10 @@ Sends a question to the AI, saves the question and the answer, and returns both.
 | ---------- | ------ | ------------------------------------------------------------- |
 | `question` | string | Required, not empty, max 4000 characters                      |
 | `chatId`   | number | Optional. Adds the question to this chat. Without it (or `null`), a **new chat** is created, titled after the question. |
+| `attachments` | array | Optional, up to 3 files: `[{ "name": "error.png", "mimeType": "image/png", "data": "<base64>" }]`. PNG, JPEG, WebP or PDF, max 5 MB each. |
+| `thinking` | boolean | Optional. `true` makes the model think longer before answering ("Thinking" in the + menu). |
 
-Only the history of the same chat is sent to Gemini as context, so separate chats do not mix.
+Only the history of the same chat is sent to Gemini as context, so separate chats do not mix. Files are sent to Gemini with the question they belong to, and saved in MySQL. In the response and in GET, each user message has an `attachments` list of `{ id, name, mimeType }` (no file bytes).
 
 ### Response `201 Created`
 
@@ -129,6 +131,12 @@ Off-topic questions also return `201`; the assistant's `content` is the polite r
 
 ---
 
+## GET `/chat/attachments/:id`
+
+Returns a saved file itself (not JSON), with its original `Content-Type`. The frontend uses this URL in `<img src>` for images and as a link for PDFs.
+
+---
+
 ## Errors
 
 | Status | When                                   | `message`                                                          |
@@ -140,6 +148,10 @@ Off-topic questions also return `201`; the assistant's `content` is the polite r
 | 400    | Request body is not valid JSON         | `Invalid JSON in request body.`                                    |
 | 400    | `chatId` is not a positive whole number | `chatId must be a positive number.`                                |
 | 404    | `chatId` does not exist                | `Chat not found.`                                                  |
+| 400    | Too many files, wrong type, empty, invalid or over 5 MB | e.g. `a.exe: only PNG, JPEG, WebP images and PDF files are supported.` |
+| 400    | `thinking` is not `true`/`false`       | `thinking must be true or false.`                                  |
+| 404    | Attachment id does not exist           | `Attachment not found.`                                            |
+| 413    | Request body larger than 25 MB         | `The request is too large. Attach smaller files.`                  |
 | 404    | Unknown URL                            | `Route not found: <METHOD> <URL>`                                  |
 | 502    | Gemini failed (main and fallback model) | `The AI service is not available right now. Please try again.`     |
 | 500    | Database or other unexpected error     | `Something went wrong on the server. Please try again later.`      |

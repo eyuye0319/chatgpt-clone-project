@@ -46,4 +46,28 @@ const findById = async (id) => {
   return rows[0];
 };
 
-module.exports = { createMany, findInfoByConversationIds, findById };
+// All attached images (not PDFs), newest first, with the chat each belongs to.
+// Used by the "Images" gallery. File bytes are not included.
+const findImages = async (limit = 200) => {
+  const [rows] = await db.query(
+    `SELECT a.id, a.name, a.mime_type, a.created_at,
+            ch.id AS chat_id, ch.title AS chat_title
+     FROM attachments a
+     JOIN conversations c ON c.id = a.conversation_id
+     JOIN chats ch ON ch.id = c.chat_id
+     WHERE a.mime_type LIKE 'image/%'
+     ORDER BY a.id DESC
+     LIMIT ?`,
+    [limit]
+  );
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    mimeType: row.mime_type,
+    createdAt: row.created_at,
+    chatId: row.chat_id,
+    chatTitle: row.chat_title,
+  }));
+};
+
+module.exports = { createMany, findInfoByConversationIds, findById, findImages };

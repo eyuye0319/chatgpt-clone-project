@@ -107,6 +107,7 @@ export const streamQuestion = async (
     projectId = null,
     appId = null,
     model = 'flash',
+    editMessageId = null, // "Edit": replace this question and what follows
   } = {},
   { onStart, onText, signal } = {},
 ) => {
@@ -122,6 +123,7 @@ export const streamQuestion = async (
       projectId,
       appId,
       model,
+      editMessageId,
     }),
     signal,
   });

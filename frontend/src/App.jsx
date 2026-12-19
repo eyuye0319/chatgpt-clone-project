@@ -332,18 +332,29 @@ function App() {
   }, [conversations, isLoading, view]);
 
   // options from the "+" menu: { attachments: [{name, mimeType, data, previewUrl}], thinking }
+  // editMessageId: "Edit" on a saved question; the new question replaces it
+  // and everything after it (its files are kept by the backend)
   const handleSendMessage = async (
     question,
-    { attachments = [], thinking = false, appId: requestedAppId = null } = {},
+    {
+      attachments = [],
+      thinking = false,
+      appId: requestedAppId = null,
+      editMessageId = null,
+    } = {},
   ) => {
     // An app only applies when a new chat starts; an existing chat keeps its own
     const appId = activeChatId ? null : requestedAppId || activeAppId;
     setActiveAppId(null);
     // Typed on a project's page → the new chat is created inside that project
     const projectId = view === 'project' ? activeProjectId : null;
-    // Deep research is used for this one question, then turned off (like ChatGPT)
-    const research = deepResearch;
-    setDeepResearch(false);
+    // Deep research is used for this one question, then turned off (like ChatGPT).
+    // An edit is not a new question, so it leaves the Deep research choice alone.
+    const research = editMessageId ? false : deepResearch;
+    if (!editMessageId) setDeepResearch(false);
+    const editedMessage = editMessageId
+      ? conversations.find(msg => msg.id === editMessageId)
+      : null;
     setView('chat');
     setLoadingText(research ? 'Researching... a report can take a minute.' : '');
 
@@ -352,14 +363,25 @@ function App() {
       id: Date.now(),
       role: 'user',
       content: question,
-      attachments: attachments.map((file, index) => ({
-        id: `temp-${index}`,
-        name: file.name,
-        mimeType: file.mimeType,
-        previewUrl: file.previewUrl,
-      })),
+      isTemp: true, // not saved yet: no Edit button
+      // an edited question keeps its saved files
+      attachments: editedMessage
+        ? editedMessage.attachments || []
+        : attachments.map((file, index) => ({
+            id: `temp-${index}`,
+            name: file.name,
+            mimeType: file.mimeType,
+            previewUrl: file.previewUrl,
+          })),
     };
-    setConversations(prev => [...prev, tempUserMessage]);
+    // An edit replaces the edited question and everything after it
+    setConversations(prev => {
+      const editIndex = editMessageId
+        ? prev.findIndex(msg => msg.id === editMessageId)
+        : -1;
+      const kept = editIndex >= 0 ? prev.slice(0, editIndex) : prev;
+      return [...kept, tempUserMessage];
+    });
     setIsLoading(true);
 
     // The answer arrives word by word into this placeholder message
@@ -391,6 +413,7 @@ function App() {
           projectId,
           appId,
           model: modelId,
+          editMessageId,
         },
         {
           signal: controller.signal,
@@ -455,6 +478,18 @@ function App() {
       const errorMessage =
         error.userMessage || 'There was an error generating a response.';
 
+      // A failed edit leaves the chat as it was: show the saved messages again
+      if (editMessageId && activeChatId) {
+        const chatId = activeChatId;
+        getConversations(chatId)
+          .then(messages => {
+            if (latestChatRef.current === chatId) setConversations(messages);
+          })
+          .catch(reloadError => console.error('Error reloading chat:', reloadError));
+        alert(error.userMessage || 'Could not edit the message. Please try again.');
+        return;
+      }
+
       // The backend undid a new chat, so the screen is a new chat again
       if (error.chatRemoved) {
         latestChatRef.current = null;
@@ -481,6 +516,12 @@ function App() {
   // Stop button: cancel the answer that is being written
   const handleStop = () => {
     stopRef.current?.abort();
+  };
+
+  // "Edit" on a saved question: send the new text in its place
+  const handleEditMessage = (messageId, text) => {
+    if (isLoading) return;
+    handleSendMessage(text, { editMessageId: messageId });
   };
 
   // "Regenerate" under the last answer: ask again and replace that answer
@@ -599,6 +640,7 @@ function App() {
               emptyTitle={pendingApp?.name}
               emptyText={pendingApp?.description}
               onRegenerate={activeChatId ? handleRegenerate : undefined}
+              onEdit={activeChatId ? handleEditMessage : undefined}
             />
 
             <ChatInput

@@ -10,6 +10,7 @@ export default function MessageList({
   emptyTitle = 'What are you working on?', // shown in an empty chat
   emptyText, // optional second line, e.g. what the chosen app does
   onRegenerate, // new version of the last answer (only in a saved chat)
+  onEdit, // (messageId, newText): edit one of your saved questions
 }) {
   const lastIndex = conversations.length - 1;
   const last = conversations[lastIndex];
@@ -35,6 +36,12 @@ export default function MessageList({
               // error notes are not saved, so they get no buttons
               showActions={!msg.isError && !msg.isStreaming}
               isStreaming={msg.isStreaming}
+              // saved questions only (not the one still being sent)
+              onEdit={
+                onEdit && msg.role === 'user' && !msg.isTemp && !isLoading
+                  ? text => onEdit(msg.id, text)
+                  : undefined
+              }
               onRegenerate={
                 index === lastIndex &&
                 msg.role === 'assistant' &&

@@ -82,6 +82,26 @@ A free Render service sleeps after 15 minutes without visits, so the first reque
 
 In Render, open the backend's **Environment** and set `CORS_ORIGIN` to your Vercel address: `https://chatgpt-clone-evangadi.vercel.app` (no `/` at the end). Save; Render restarts the backend. From then on, only your frontend can call the API from a browser.
 
+## 5. Password reset emails (Brevo)
+
+"Forgot password?" sends an email. Render's free plan blocks normal email (SMTP), so the backend uses Brevo's web API instead. It is free for 300 emails a day and needs no own domain.
+
+1. Sign up at [brevo.com](https://www.brevo.com/) (free plan).
+2. **Senders, Domains & Dedicated IPs → Senders → Add a sender:** your own email address. Brevo sends you an email to confirm it.
+3. **SMTP & API → API Keys → Generate a new API key.** Copy it (it is shown only once). Never put it in the frontend or in a screenshot.
+4. In Render, open the backend's **Environment** and add:
+
+   | Key               | Value                                                  |
+   | ----------------- | ------------------------------------------------------ |
+   | `BREVO_API_KEY`   | the key from step 3                                    |
+   | `EMAIL_FROM`      | the sender address from step 2                         |
+   | `EMAIL_FROM_NAME` | `ChatGPT Clone`                                        |
+   | `APP_URL`         | `https://chatgpt-clone-evangadi.vercel.app` (no `/` at the end) |
+
+5. Save; Render restarts the backend. Test it: **Log in → Forgot password?** with your own account's email. The first emails may land in spam.
+
+Locally you can skip Brevo: the reset link is then printed in the backend terminal.
+
 ## Updating
 
 Every push to `main` redeploys both Render and Vercel automatically. If you change `VITE_API_URL`, redeploy the frontend in Vercel, because the address is built into the app.

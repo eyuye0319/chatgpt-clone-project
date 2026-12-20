@@ -1,11 +1,13 @@
-// Sign up, log in, log out and "who am I".
+// Sign up, log in, log out, "who am I" and "Forgot password?".
 // Passwords are hashed with scrypt (utils/passwords.js); a login returns a
 // random token that the React app sends as  Authorization: Bearer <token>.
 const User = require("../models/userModel");
 const Session = require("../models/sessionModel");
 const Chat = require("../models/chatModel");
 const Project = require("../models/projectModel");
+const PasswordReset = require("../models/passwordResetModel");
 const { hashPassword, verifyPassword } = require("../utils/passwords");
+const { isEmailConfigured, sendEmail } = require("../services/emailService");
 
 const MAX_NAME_LENGTH = 50;
 const MAX_EMAIL_LENGTH = 254;
@@ -13,6 +15,7 @@ const MIN_PASSWORD_LENGTH = 8;
 const MAX_PASSWORD_LENGTH = 128; // hashing very long text would be slow
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const CLIENT_ID_PATTERN = /^[A-Za-z0-9_-]{16,64}$/;
+const RESET_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/; // 32 random bytes, base64url
 
 // Used when the email is unknown, so a wrong email takes as long as a wrong
 // password (the answer time does not tell which emails have an account)
@@ -29,6 +32,20 @@ const parseEmail = (value) => {
     return { error: "Please enter a valid email address." };
   }
   return { email };
+};
+
+// The rules for a new password (sign-up and reset). Returns an error or null.
+const passwordError = (password) => {
+  if (typeof password !== "string" || password.length < MIN_PASSWORD_LENGTH) {
+    return `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`;
+  }
+  if (password.length > MAX_PASSWORD_LENGTH) {
+    return `Password must be ${MAX_PASSWORD_LENGTH} characters or fewer.`;
+  }
+  if (!/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) {
+    return "Password must contain at least one letter and one number.";
+  }
+  return null;
 };
 
 // Chats made in this browser before logging in (with its X-Client-Id, from
@@ -65,15 +82,8 @@ const signup = async (req, res) => {
   if (error) return fail(res, 400, error);
 
   const { password } = body;
-  if (typeof password !== "string" || password.length < MIN_PASSWORD_LENGTH) {
-    return fail(res, 400, `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
-  }
-  if (password.length > MAX_PASSWORD_LENGTH) {
-    return fail(res, 400, `Password must be ${MAX_PASSWORD_LENGTH} characters or fewer.`);
-  }
-  if (!/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) {
-    return fail(res, 400, "Password must contain at least one letter and one number.");
-  }
+  const badPassword = passwordError(password);
+  if (badPassword) return fail(res, 400, badPassword);
 
   if (await User.findByEmail(email)) {
     return fail(res, 409, "An account with this email already exists. Please log in.");
@@ -124,4 +134,82 @@ const logout = async (req, res) => {
   res.status(200).json({ success: true, message: "Logged out." });
 };
 
-module.exports = { signup, login, me, logout };
+// ---- "Forgot password?" ----
+
+// The React app's address, for the link in the email. Never taken from the
+// request (a fake Host header could otherwise send the link elsewhere).
+const appUrl = () =>
+  (process.env.APP_URL || (process.env.CORS_ORIGIN || "").split(",")[0].trim() ||
+    "http://localhost:5173").replace(/\/+$/, "");
+
+// Online (Render sets RENDER) there must be a real email service
+const isOnline = () => Boolean(process.env.RENDER) || process.env.NODE_ENV === "production";
+
+const escapeHtml = (text) =>
+  text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+const sendResetEmail = async (user, link) => {
+  const minutes = PasswordReset.RESET_MINUTES;
+  const name = escapeHtml(user.name);
+  await sendEmail({
+    to: { email: user.email, name: user.name },
+    subject: "Reset your ChatGPT Clone password",
+    text: `Hi ${user.name},\n\nOpen this link to choose a new password (it works for ${minutes} minutes, once):\n${link}\n\nIf you did not ask for this, ignore this email: your password stays the same.`,
+    html: `<p>Hi ${name},</p><p>Click the button to choose a new password. The link works for ${minutes} minutes, once.</p><p><a href="${escapeHtml(link)}" style="display:inline-block;padding:10px 18px;background:#0d0d0d;color:#ffffff;border-radius:999px;text-decoration:none">Reset password</a></p><p style="color:#666">If you did not ask for this, ignore this email: your password stays the same.</p>`,
+  });
+};
+
+// POST /api/auth/forgot-password   body: { "email": "..." }
+// The same answer whether or not the email has an account (nobody can use
+// this to find out who has one). The email is sent in the background, so the
+// answer also takes the same time.
+const forgotPassword = async (req, res) => {
+  const { email, error } = parseEmail((req.body || {}).email);
+  if (error) return fail(res, 400, error);
+
+  const emailReady = isEmailConfigured();
+  if (!emailReady && isOnline()) {
+    return fail(res, 503, "Password reset by email is not available right now.");
+  }
+
+  res.status(200).json({
+    success: true,
+    message: "If an account exists for this email, a link to reset the password has been sent.",
+  });
+
+  try {
+    PasswordReset.removeExpired().catch(() => {});
+    const user = await User.findByEmail(email);
+    if (!user) return;
+    const token = await PasswordReset.create(user.id);
+    // In the part after "#": browsers never send it to a server or in a Referer
+    const link = `${appUrl()}/reset-password#token=${token}`;
+    if (emailReady) {
+      await sendResetEmail(user, link);
+    } else {
+      console.log(`Password reset link for ${user.email} (no email service set up): ${link}`);
+    }
+  } catch (sendError) {
+    console.error("Could not send the password reset email:", sendError.message);
+  }
+};
+
+// POST /api/auth/reset-password   body: { "token": "...", "password": "new" }
+// Sets the new password, ends every login of the account, and logs in here.
+const resetPassword = async (req, res) => {
+  const body = req.body || {};
+  const badPassword = passwordError(body.password);
+  if (badPassword) return fail(res, 400, badPassword);
+
+  const expired = "This reset link is invalid or has expired. Please ask for a new one.";
+  if (typeof body.token !== "string" || !RESET_TOKEN_PATTERN.test(body.token)) {
+    return fail(res, 400, expired);
+  }
+
+  const user = await PasswordReset.usePassword(body.token, await hashPassword(body.password));
+  if (!user) return fail(res, 400, expired);
+
+  await sendLogin(req, res, 200, user);
+};
+
+module.exports = { signup, login, me, logout, forgotPassword, resetPassword };

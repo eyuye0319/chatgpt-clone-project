@@ -1,5 +1,12 @@
 const express = require("express");
-const { signup, login, me, logout } = require("../controllers/authController");
+const {
+  signup,
+  login,
+  me,
+  logout,
+  forgotPassword,
+  resetPassword,
+} = require("../controllers/authController");
 const { requireAuth } = require("../middleware/auth");
 const { rateLimit } = require("../middleware/rateLimit");
 
@@ -21,7 +28,25 @@ const signupLimit = rateLimit({
   message: "Too many new accounts from this network. Please try again later.",
 });
 
+// "Forgot password?": at most 5 emails per IP per hour (no flooding inboxes)
+const forgotLimit = rateLimit({
+  max: 5,
+  windowMinutes: 60,
+  countIf: (status) => status === 200,
+  message: "Too many reset emails from this network. Please try again later.",
+});
+
+// Wrong reset links: 10 per IP in 15 minutes
+const resetLimit = rateLimit({
+  max: 10,
+  windowMinutes: 15,
+  countIf: (status) => status === 400,
+  message: "Too many tries. Please wait 15 minutes and try again.",
+});
+
 router.post("/signup", signupLimit, signup);
+router.post("/forgot-password", forgotLimit, forgotPassword);
+router.post("/reset-password", resetLimit, resetPassword);
 router.post("/login", loginLimit, login);
 router.get("/me", requireAuth, me);
 router.post("/logout", requireAuth, logout);

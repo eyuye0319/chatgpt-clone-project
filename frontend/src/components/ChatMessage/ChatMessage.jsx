@@ -91,7 +91,7 @@ function Attachments({ files }) {
   return (
     <div className={styles.attachments}>
       {files.map(file => {
-        const url = file.previewUrl || attachmentUrl(file.id);
+        const url = file.previewUrl || attachmentUrl(file);
         return (
           <a
             key={file.id}

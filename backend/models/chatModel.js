@@ -11,33 +11,39 @@ const makeTitle = (question) => {
     : singleLine;
 };
 
+// Every function that reads or changes chats takes ownerId: the browser's
+// X-Client-Id (see middleware/clientId.js). A browser only sees its own chats.
+
 // All chats that are not archived, most recently used first (for the sidebar).
 // project_id tells which project a chat is in (null = none, shown in Recents).
 // app_id tells which app the chat was started with (null = a normal chat).
 // share_token is set when the chat has a shared link.
-const findAll = async () => {
+const findAll = async (ownerId) => {
   const [rows] = await db.query(
-    "SELECT id, title, project_id, app_id, share_token, created_at, updated_at FROM chats WHERE archived_at IS NULL ORDER BY updated_at DESC, id DESC"
+    "SELECT id, title, project_id, app_id, share_token, created_at, updated_at FROM chats WHERE owner_id = ? AND archived_at IS NULL ORDER BY updated_at DESC, id DESC",
+    [ownerId]
   );
   return rows;
 };
 
 // Archived chats, most recently archived first (Settings → Archived chats)
-const findArchived = async () => {
+const findArchived = async (ownerId) => {
   const [rows] = await db.query(
-    "SELECT id, title, project_id, app_id, share_token, archived_at FROM chats WHERE archived_at IS NOT NULL ORDER BY archived_at DESC, id DESC"
+    "SELECT id, title, project_id, app_id, share_token, archived_at FROM chats WHERE owner_id = ? AND archived_at IS NOT NULL ORDER BY archived_at DESC, id DESC",
+    [ownerId]
   );
   return rows;
 };
 
 // Chats whose title or any message contains the search text (for "Search chats").
 // The text is escaped so % and _ are searched literally, not used as wildcards.
-const search = async (text, limit = 50) => {
+const search = async (ownerId, text, limit = 50) => {
   const pattern = `%${text.replace(/[\\%_]/g, "\\$&")}%`;
   const [rows] = await db.query(
     `SELECT c.id, c.title, c.project_id, c.app_id, c.share_token, c.created_at, c.updated_at
      FROM chats c
-     WHERE c.archived_at IS NULL
+     WHERE c.owner_id = ?
+       AND c.archived_at IS NULL
        AND (
          c.title LIKE ?
          OR EXISTS (
@@ -47,30 +53,33 @@ const search = async (text, limit = 50) => {
        )
      ORDER BY c.updated_at DESC, c.id DESC
      LIMIT ?`,
-    [pattern, pattern, limit]
+    [ownerId, pattern, pattern, limit]
   );
   return rows;
 };
 
-// One chat by id, or undefined if it does not exist
-const findById = async (id) => {
+// One chat by id, or undefined if it does not exist or belongs to another browser
+const findById = async (id, ownerId) => {
   const [rows] = await db.query(
-    "SELECT id, title, project_id, app_id, current_message_id, archived_at, share_token FROM chats WHERE id = ?",
-    [id]
+    "SELECT id, title, project_id, app_id, current_message_id, archived_at, share_token FROM chats WHERE id = ? AND owner_id = ?",
+    [id, ownerId]
   );
   return rows[0];
 };
 
 // Create a chat titled after its first question.
 // projectId: put it inside a project; appId: started from an app (both optional)
-const create = async (firstQuestion, { projectId = null, appId = null } = {}) => {
+const create = async (ownerId, firstQuestion, { projectId = null, appId = null } = {}) => {
   const title = makeTitle(firstQuestion);
   const [result] = await db.query(
-    "INSERT INTO chats (title, project_id, app_id) VALUES (?, ?, ?)",
-    [title, projectId, appId]
+    "INSERT INTO chats (title, project_id, app_id, owner_id) VALUES (?, ?, ?, ?)",
+    [title, projectId, appId, ownerId]
   );
   return { id: result.insertId, title, project_id: projectId, app_id: appId };
 };
+
+// The functions below change a chat by id only: callers first check with
+// findById(id, ownerId) that the chat belongs to the browser.
 
 // Give a chat a new title. updated_at is kept as it was, so renaming
 // does not move the chat to the top of Recents (like ChatGPT).
@@ -94,9 +103,12 @@ const setProject = async (id, projectId) => {
 };
 
 // Delete a chat. Its messages and their files are deleted with it
-// (ON DELETE CASCADE in the schema). Returns true if the chat existed.
-const remove = async (id) => {
-  const [result] = await db.query("DELETE FROM chats WHERE id = ?", [id]);
+// (ON DELETE CASCADE in the schema). Returns true if this browser's chat existed.
+const remove = async (id, ownerId) => {
+  const [result] = await db.query("DELETE FROM chats WHERE id = ? AND owner_id = ?", [
+    id,
+    ownerId,
+  ]);
   return result.affectedRows > 0;
 };
 

@@ -62,7 +62,7 @@ export default function ImageGallery({ onOpenChat }) {
               >
                 <img
                   className={styles.image}
-                  src={attachmentUrl(image.id)}
+                  src={attachmentUrl(image)}
                   alt={image.name}
                   loading='lazy' // only load images that scroll into view
                 />

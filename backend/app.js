@@ -5,6 +5,7 @@ require("dotenv").config({ quiet: true });
 const express = require("express");
 const cors = require("cors");
 const db = require("./config/db");
+const setupSchema = require("./db/setupSchema");
 const chatRoutes = require("./routes/chatRoutes");
 const { notFound, errorHandler } = require("./middleware/errorHandler");
 
@@ -34,11 +35,12 @@ app.use("/api/chat", chatRoutes); // all chat URLs start with /api/chat
 app.use(notFound); // no route matched → 404
 app.use(errorHandler); // something threw an error → clean JSON response
 
-// 7. Test the database connection, THEN start the server
+// 7. Test the database connection and update its tables, THEN start the server
 async function startServer() {
   try {
     await db.query("SELECT 1");
     console.log("Connected to MySQL database");
+    await setupSchema(db); // add tables/columns a newer version needs
 
     app.listen(PORT, () => {
       console.log(`Server is running on http://localhost:${PORT}`);

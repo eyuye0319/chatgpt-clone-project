@@ -82,6 +82,10 @@ const loadChatMessages = async (chatId, lastId) => {
   }));
 };
 
+// Every handler below works only with the chats and projects of the browser
+// that asks (req.clientId, its X-Client-Id header; see middleware/clientId.js).
+// Another browser's chat is answered with 404, as if it did not exist.
+
 // GET /api/chat/chats              → all chats that are not archived (sidebar)
 // GET /api/chat/chats?archived=true → the archived chats
 // GET /api/chat/chats?search=docker → chats whose title or messages contain "docker"
@@ -99,7 +103,7 @@ const getChats = async (req, res) => {
   if (archived === "true") {
     return res.status(200).json({
       success: true,
-      data: { chats: await Chat.findArchived() },
+      data: { chats: await Chat.findArchived(req.clientId) },
     });
   }
 
@@ -120,7 +124,9 @@ const getChats = async (req, res) => {
     });
   }
 
-  const chats = text ? await Chat.search(text) : await Chat.findAll();
+  const chats = text
+    ? await Chat.search(req.clientId, text)
+    : await Chat.findAll(req.clientId);
 
   res.status(200).json({
     success: true,
@@ -129,7 +135,7 @@ const getChats = async (req, res) => {
 };
 
 // GET /api/chat/conversations?chatId=5
-// Returns the messages of one chat (or all messages without chatId),
+// Returns the messages of one chat (or, without chatId, all messages of this browser's chats),
 // oldest first, so the chat reads top to bottom
 const getConversations = async (req, res) => {
   const chatId = parseChatId(req.query.chatId);
@@ -141,7 +147,7 @@ const getConversations = async (req, res) => {
   }
 
   if (chatId) {
-    const chat = await Chat.findById(chatId);
+    const chat = await Chat.findById(chatId, req.clientId);
     if (!chat) {
       return res.status(404).json({ success: false, message: "Chat not found." });
     }
@@ -153,7 +159,7 @@ const getConversations = async (req, res) => {
     });
   }
 
-  const conversations = await Conversation.findAll();
+  const conversations = await Conversation.findAll(req.clientId);
 
   // Add the attached files' info (not the bytes) to each message
   const attachmentsByMessage = await Attachment.findInfoByConversationIds(
@@ -170,9 +176,10 @@ const getConversations = async (req, res) => {
 };
 
 // Checks a question request (used by both POST /conversations endpoints).
+// clientId: the browser asking; it can only continue its own chats.
 // Returns { error: { status, message } } for a bad request, otherwise
 // { values } with everything needed to ask the AI and save the result.
-const parseQuestionRequest = async (body = {}) => {
+const parseQuestionRequest = async (body = {}, clientId) => {
   const fail = (status, message) => ({ error: { status, message } });
 
   const question = body.question;
@@ -211,7 +218,7 @@ const parseQuestionRequest = async (body = {}) => {
   // Only used when a new chat is created (no chatId).
   const projectId = parseChatId(body.projectId);
   if (Number.isNaN(projectId)) return fail(400, "projectId must be a positive number.");
-  if (projectId && !chatId && !(await Project.findById(projectId))) {
+  if (projectId && !chatId && !(await Project.findById(projectId, clientId))) {
     return fail(404, "Project not found.");
   }
 
@@ -225,7 +232,7 @@ const parseQuestionRequest = async (body = {}) => {
   const modelChoice = parseModelChoice(body.model);
   if (!modelChoice) return fail(400, "Unknown model.");
 
-  const existingChat = chatId ? await Chat.findById(chatId) : null;
+  const existingChat = chatId ? await Chat.findById(chatId, clientId) : null;
   if (chatId && !existingChat) return fail(404, "Chat not found.");
 
   // All messages of the chat (a new chat has none)
@@ -264,6 +271,7 @@ const parseQuestionRequest = async (body = {}) => {
 
   return {
     values: {
+      clientId,
       question: trimmedQuestion,
       existingChat,
       history,
@@ -281,6 +289,7 @@ const parseQuestionRequest = async (body = {}) => {
 // Save the question (with its files) in an existing chat, or in a new chat
 // titled after it. Returns { chat, userConversation }.
 const saveQuestion = async ({
+  clientId,
   question,
   existingChat,
   files,
@@ -290,7 +299,7 @@ const saveQuestion = async ({
 }) => {
   const chat =
     existingChat ||
-    (await Chat.create(question, {
+    (await Chat.create(clientId, question, {
       projectId,
       appId: aiOptions.app ? aiOptions.app.id : null,
     }));
@@ -327,7 +336,7 @@ const saveAnswer = async (chatId, questionId, content) => {
 // Asks the AI and returns the whole answer at once.
 const createConversation = async (req, res) => {
   // ---- 1. Validate the request ----
-  const { error, values } = await parseQuestionRequest(req.body);
+  const { error, values } = await parseQuestionRequest(req.body, req.clientId);
 
   if (error) {
     return res.status(error.status).json({ success: false, message: error.message });
@@ -366,7 +375,7 @@ const STOPPED_NOTE = "*Stopped before an answer was written.*";
 
 const createConversationStream = async (req, res) => {
   // ---- 1. Validate: bad requests get a normal JSON error, not a stream ----
-  const { error, values } = await parseQuestionRequest(req.body);
+  const { error, values } = await parseQuestionRequest(req.body, req.clientId);
 
   if (error) {
     return res.status(error.status).json({ success: false, message: error.message });
@@ -428,7 +437,7 @@ const createConversationStream = async (req, res) => {
       // show the version that was shown before
       await Chat.setCurrentMessage(chat.id, values.previousMessageId);
     } else {
-      await Chat.remove(chat.id); // the new chat, with its message
+      await Chat.remove(chat.id, values.clientId); // the new chat, with its message
     }
     send({
       type: "error",
@@ -439,8 +448,12 @@ const createConversationStream = async (req, res) => {
   }
 };
 
-// GET /api/chat/attachments/:id
-// Sends the saved file itself, so <img src="..."> and PDF links work
+// GET /api/chat/attachments/:id?key=...
+// Sends the saved file itself, so <img src="..."> and PDF links work.
+// No X-Client-Id here (an <img> cannot send it): the file's random key in the
+// URL is the permission. Messages and shared links include each file's key.
+const ATTACHMENT_KEY_PATTERN = /^[A-Za-z0-9_-]{22}$/;
+
 const getAttachment = async (req, res) => {
   const id = parseChatId(req.params.id); // same rule: positive whole number
 
@@ -450,7 +463,11 @@ const getAttachment = async (req, res) => {
       .json({ success: false, message: "Attachment id must be a positive number." });
   }
 
-  const file = await Attachment.findById(id);
+  const { key } = req.query;
+  const file =
+    typeof key === "string" && ATTACHMENT_KEY_PATTERN.test(key)
+      ? await Attachment.findByIdAndKey(id, key)
+      : undefined;
 
   if (!file) {
     return res
@@ -534,14 +551,14 @@ const updateChat = async (req, res) => {
       });
     }
 
-    if (!(await Project.findById(projectId))) {
+    if (!(await Project.findById(projectId, req.clientId))) {
       return res
         .status(404)
         .json({ success: false, message: "Project not found." });
     }
   }
 
-  const chat = await Chat.findById(id);
+  const chat = await Chat.findById(id, req.clientId);
 
   if (!chat) {
     return res.status(404).json({
@@ -581,7 +598,7 @@ const shareChat = async (req, res) => {
     });
   }
 
-  const chat = await Chat.findById(id);
+  const chat = await Chat.findById(id, req.clientId);
 
   if (!chat) {
     return res.status(404).json({ success: false, message: "Chat not found." });
@@ -616,7 +633,7 @@ const unshareChat = async (req, res) => {
     });
   }
 
-  if (!(await Chat.findById(id))) {
+  if (!(await Chat.findById(id, req.clientId))) {
     return res.status(404).json({ success: false, message: "Chat not found." });
   }
 
@@ -676,7 +693,7 @@ const deleteChat = async (req, res) => {
     });
   }
 
-  const found = await Chat.remove(id);
+  const found = await Chat.remove(id, req.clientId);
 
   if (!found) {
     return res.status(404).json({
@@ -692,10 +709,10 @@ const deleteChat = async (req, res) => {
 };
 
 // GET /api/chat/images
-// All images attached in any chat, newest first (for the "Images" gallery).
-// Only file info: each image itself is loaded from /api/chat/attachments/:id
+// The images attached in this browser's chats, newest first ("Images" gallery).
+// Only file info: each image itself is loaded from /api/chat/attachments/:id?key=...
 const getImages = async (req, res) => {
-  const images = await Attachment.findImages();
+  const images = await Attachment.findImages(req.clientId);
 
   res.status(200).json({
     success: true,
@@ -723,7 +740,7 @@ const regenerateAnswer = async (req, res) => {
     return res.status(400).json({ success: false, message: "Unknown model." });
   }
 
-  const chat = await Chat.findById(id);
+  const chat = await Chat.findById(id, req.clientId);
 
   if (!chat) {
     return res.status(404).json({ success: false, message: "Chat not found." });
@@ -790,7 +807,7 @@ const switchVersion = async (req, res) => {
     });
   }
 
-  const chat = await Chat.findById(id);
+  const chat = await Chat.findById(id, req.clientId);
 
   if (!chat) {
     return res.status(404).json({ success: false, message: "Chat not found." });

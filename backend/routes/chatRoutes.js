@@ -25,19 +25,19 @@ const {
   deleteProject,
 } = require("../controllers/projectController");
 
-const { requireClientId } = require("../middleware/clientId");
+const { requireAuth } = require("../middleware/auth");
 
 // Create a router (a mini-app for chat-related URLs)
 const router = express.Router();
 
-// Public: no X-Client-Id needed
+// Public: no login needed
 router.get("/share/:token", getSharedChat); // read-only shared chat
 router.get("/attachments/:id", getAttachment); // needs the file's ?key=
 router.get("/apps", getApps);
 router.get("/models", getModels);
 
-// Everything below works with the asking browser's own chats and projects
-router.use(requireClientId);
+// Everything below needs a logged-in user and works with their own chats
+router.use(requireAuth);
 
 // Connect each URL + method to its controller
 router.get("/chats", getChats);

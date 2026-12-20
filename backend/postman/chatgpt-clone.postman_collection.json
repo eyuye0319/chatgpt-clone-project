@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "ChatGPT Clone API",
-    "description": "Requests for testing the ChatGPT clone backend. Start the server with `npm run dev` first. Every request sends X-Client-Id: {{clientId}} (a pretend browser; it only sees its own chats). Change clientId to act as another browser.",
+    "description": "Requests for testing the ChatGPT clone backend. Start the server with `npm run dev` first. Run \"Sign up\" (or \"Log in\") first: it saves the login token, and every request sends it as Authorization: Bearer {{token}}. Change email/password in the collection variables.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -14,11 +14,108 @@
       "value": "1"
     },
     {
-      "key": "clientId",
-      "value": "postman-browser-0001"
+      "key": "email",
+      "value": "postman-test@example.com"
+    },
+    {
+      "key": "password",
+      "value": "postman-pass-1"
+    },
+    {
+      "key": "token",
+      "value": ""
     }
   ],
   "item": [
+    {
+      "name": "Sign up",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Postman Test\",\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/auth/signup",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "signup"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Created (201), or 409 if the account already exists', () => pm.expect(pm.response.code).to.be.oneOf([201, 409]));",
+              "if (pm.response.code === 200 || pm.response.code === 201) {",
+              "  pm.collectionVariables.set('token', pm.response.json().data.token);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/auth/login",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "login"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('Returns a token', () => pm.expect(pm.response.json().data.token).to.be.a('string'));",
+              "if (pm.response.code === 200 || pm.response.code === 201) {",
+              "  pm.collectionVariables.set('token', pm.response.json().data.token);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
     {
       "name": "Get all chats",
       "event": [
@@ -40,12 +137,7 @@
       "request": {
         "method": "GET",
         "url": "{{baseUrl}}/api/chat/chats",
-        "header": [
-          {
-            "key": "X-Client-Id",
-            "value": "{{clientId}}"
-          }
-        ]
+        "header": []
       }
     },
     {
@@ -53,12 +145,7 @@
       "request": {
         "method": "GET",
         "url": "{{baseUrl}}/api/chat/conversations?chatId={{chatId}}",
-        "header": [
-          {
-            "key": "X-Client-Id",
-            "value": "{{clientId}}"
-          }
-        ]
+        "header": []
       }
     },
     {
@@ -88,12 +175,7 @@
       "request": {
         "method": "GET",
         "url": "{{baseUrl}}/api/chat/conversations",
-        "header": [
-          {
-            "key": "X-Client-Id",
-            "value": "{{clientId}}"
-          }
-        ]
+        "header": []
       }
     },
     {
@@ -120,10 +202,6 @@
         "method": "POST",
         "header": [
           {
-            "key": "X-Client-Id",
-            "value": "{{clientId}}"
-          },
-          {
             "key": "Content-Type",
             "value": "application/json"
           }
@@ -145,10 +223,6 @@
       "request": {
         "method": "POST",
         "header": [
-          {
-            "key": "X-Client-Id",
-            "value": "{{clientId}}"
-          },
           {
             "key": "Content-Type",
             "value": "application/json"
@@ -172,10 +246,6 @@
         "method": "POST",
         "header": [
           {
-            "key": "X-Client-Id",
-            "value": "{{clientId}}"
-          },
-          {
             "key": "Content-Type",
             "value": "application/json"
           }
@@ -197,10 +267,6 @@
       "request": {
         "method": "POST",
         "header": [
-          {
-            "key": "X-Client-Id",
-            "value": "{{clientId}}"
-          },
           {
             "key": "Content-Type",
             "value": "application/json"
@@ -224,10 +290,6 @@
         "method": "POST",
         "header": [
           {
-            "key": "X-Client-Id",
-            "value": "{{clientId}}"
-          },
-          {
             "key": "Content-Type",
             "value": "application/json"
           }
@@ -249,10 +311,6 @@
       "request": {
         "method": "POST",
         "header": [
-          {
-            "key": "X-Client-Id",
-            "value": "{{clientId}}"
-          },
           {
             "key": "Content-Type",
             "value": "application/json"
@@ -276,10 +334,6 @@
         "method": "POST",
         "header": [
           {
-            "key": "X-Client-Id",
-            "value": "{{clientId}}"
-          },
-          {
             "key": "Content-Type",
             "value": "application/json"
           }
@@ -301,13 +355,18 @@
       "request": {
         "method": "GET",
         "url": "{{baseUrl}}/api/hello",
-        "header": [
-          {
-            "key": "X-Client-Id",
-            "value": "{{clientId}}"
-          }
-        ]
+        "header": []
       }
     }
-  ]
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  }
 }

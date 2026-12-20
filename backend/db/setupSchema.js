@@ -5,15 +5,19 @@
 const fs = require("fs");
 const path = require("path");
 
-// Added after the first version of the tables (migration 007)
+// Added after the first version of the tables (migrations 007 and 008)
 const COLUMNS = [
   { table: "chats", column: "owner_id", definition: "VARCHAR(64) NULL" },
   { table: "projects", column: "owner_id", definition: "VARCHAR(64) NULL" },
   { table: "attachments", column: "access_key", definition: "VARCHAR(32) NULL" },
+  { table: "chats", column: "user_id", definition: "INT NULL" },
+  { table: "projects", column: "user_id", definition: "INT NULL" },
 ];
 const INDEXES = [
   { table: "chats", name: "idx_chats_owner", column: "owner_id" },
   { table: "projects", name: "idx_projects_owner", column: "owner_id" },
+  { table: "chats", name: "idx_chats_user", column: "user_id" },
+  { table: "projects", name: "idx_projects_user", column: "user_id" },
 ];
 
 // The CREATE TABLE statements of schema.sql, one by one. Comments are removed

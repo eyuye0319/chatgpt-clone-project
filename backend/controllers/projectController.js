@@ -22,9 +22,9 @@ const parseName = (value) => {
 };
 
 // GET /api/chat/projects
-// This browser's projects (req.clientId, see middleware/clientId.js), newest first, each with its number of chats
+// This user's projects (req.userId, see middleware/auth.js), newest first, each with its number of chats
 const getProjects = async (req, res) => {
-  const projects = await Project.findAll(req.clientId);
+  const projects = await Project.findAll(req.userId);
 
   res.status(200).json({
     success: true,
@@ -40,7 +40,7 @@ const createProject = async (req, res) => {
     return res.status(400).json({ success: false, message: error });
   }
 
-  const project = await Project.create(req.clientId, name);
+  const project = await Project.create(req.userId, name);
 
   res.status(201).json({
     success: true,
@@ -65,7 +65,7 @@ const renameProject = async (req, res) => {
     return res.status(400).json({ success: false, message: error });
   }
 
-  const found = await Project.rename(id, req.clientId, name);
+  const found = await Project.rename(id, req.userId, name);
 
   if (!found) {
     return res
@@ -91,7 +91,7 @@ const deleteProject = async (req, res) => {
     });
   }
 
-  const found = await Project.remove(id, req.clientId);
+  const found = await Project.remove(id, req.userId);
 
   if (!found) {
     return res

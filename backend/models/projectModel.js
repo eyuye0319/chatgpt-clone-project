@@ -1,59 +1,59 @@
 // All SQL for the projects table lives in this file.
 const db = require("../config/db");
 
-// ownerId: the browser's X-Client-Id; a browser only sees its own projects.
+// userId: the logged-in user (see middleware/auth.js); a user only sees their own projects.
 
 // All projects, newest first, with how many chats each one has
-const findAll = async (ownerId) => {
+const findAll = async (userId) => {
   const [rows] = await db.query(
     `SELECT p.id, p.name, p.created_at, COUNT(c.id) AS chat_count
      FROM projects p
      LEFT JOIN chats c ON c.project_id = p.id
-     WHERE p.owner_id = ?
+     WHERE p.user_id = ?
      GROUP BY p.id, p.name, p.created_at
      ORDER BY p.id DESC`,
-    [ownerId]
+    [userId]
   );
   return rows;
 };
 
-// One project by id, or undefined if it does not exist or belongs to another browser
-const findById = async (id, ownerId) => {
+// One project by id, or undefined if it does not exist or belongs to another user
+const findById = async (id, userId) => {
   const [rows] = await db.query(
-    "SELECT id, name, created_at FROM projects WHERE id = ? AND owner_id = ?",
-    [id, ownerId]
+    "SELECT id, name, created_at FROM projects WHERE id = ? AND user_id = ?",
+    [id, userId]
   );
   return rows[0];
 };
 
-const create = async (ownerId, name) => {
+const create = async (userId, name) => {
   const [result] = await db.query(
-    "INSERT INTO projects (name, owner_id) VALUES (?, ?)",
-    [name, ownerId]
+    "INSERT INTO projects (name, user_id) VALUES (?, ?)",
+    [name, userId]
   );
   return { id: result.insertId, name, chat_count: 0 };
 };
 
-// Returns true if this browser's project existed
-const rename = async (id, ownerId, name) => {
+// Returns true if this user's project existed
+const rename = async (id, userId, name) => {
   const [result] = await db.query(
-    "UPDATE projects SET name = ? WHERE id = ? AND owner_id = ?",
-    [name, id, ownerId]
+    "UPDATE projects SET name = ? WHERE id = ? AND user_id = ?",
+    [name, id, userId]
   );
   return result.affectedRows > 0;
 };
 
 // Delete a project but keep its chats: they move back to Recents.
 // Both steps run in one transaction, so either both happen or neither.
-// Returns true if this browser's project existed.
-const remove = async (id, ownerId) => {
+// Returns true if this user's project existed.
+const remove = async (id, userId) => {
   const connection = await db.getConnection();
   try {
     await connection.beginTransaction();
-    // Only this browser's project
+    // Only this user's project
     const [found] = await connection.query(
-      "SELECT id FROM projects WHERE id = ? AND owner_id = ? FOR UPDATE",
-      [id, ownerId]
+      "SELECT id FROM projects WHERE id = ? AND user_id = ? FOR UPDATE",
+      [id, userId]
     );
     if (found.length === 0) {
       await connection.rollback();
@@ -78,4 +78,13 @@ const remove = async (id, ownerId) => {
   }
 };
 
-module.exports = { findAll, findById, create, rename, remove };
+// Projects made in a browser before accounts existed move into the account
+// that logs in from that browser (see Chat.claim)
+const claim = async (clientId, userId) => {
+  await db.query(
+    "UPDATE projects SET user_id = ? WHERE owner_id = ? AND user_id IS NULL",
+    [userId, clientId]
+  );
+};
+
+module.exports = { findAll, findById, create, rename, remove, claim };

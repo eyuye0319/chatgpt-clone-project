@@ -82,25 +82,47 @@ A free Render service sleeps after 15 minutes without visits, so the first reque
 
 In Render, open the backend's **Environment** and set `CORS_ORIGIN` to your Vercel address: `https://chatgpt-clone-evangadi.vercel.app` (no `/` at the end). Save; Render restarts the backend. From then on, only your frontend can call the API from a browser.
 
-## 5. Password reset emails (Brevo)
+## 5. Password reset emails
 
-"Forgot password?" sends an email. Render's free plan blocks normal email (SMTP), so the backend uses Brevo's web API instead. It is free for 300 emails a day and needs no own domain.
+"Forgot password?" sends an email. Render's free plan blocks normal email (SMTP), so the backend uses an email service's web API: **EmailJS** (recommended: it sends from your own Gmail) or **Brevo**. Locally you can skip both: the reset link is then printed in the backend terminal.
 
-1. Sign up at [brevo.com](https://www.brevo.com/) (free plan).
-2. **Senders, Domains & Dedicated IPs → Senders → Add a sender:** your own email address. Brevo sends you an email to confirm it.
-3. **SMTP & API → API Keys → Generate a new API key.** Copy it (it is shown only once). Never put it in the frontend or in a screenshot.
-4. In Render, open the backend's **Environment** and add:
+### Option 1: EmailJS (recommended)
 
-   | Key               | Value                                                  |
-   | ----------------- | ------------------------------------------------------ |
-   | `BREVO_API_KEY`   | the key from step 3                                    |
-   | `EMAIL_FROM`      | the sender address from step 2                         |
-   | `EMAIL_FROM_NAME` | `ChatGPT Clone`                                        |
-   | `APP_URL`         | `https://chatgpt-clone-evangadi.vercel.app` (no `/` at the end) |
+Free for 200 emails a month. The emails come from your own Gmail account.
 
-5. Save; Render restarts the backend. Test it: **Log in → Forgot password?** with your own account's email. The first emails may land in spam.
+1. Sign up at [emailjs.com](https://www.emailjs.com/).
+2. **Email Services → Add New Service → Gmail → Connect Account**, and allow access with your Gmail. Save it and copy its **Service ID** (e.g. `service_abc123`).
+3. **Email Templates → Create New Template.** Set:
+   - **Subject:** `{{subject}}`
+   - **Content:** switch the editor to **Code** (`<>`) and put only `{{{message_html}}}` (three braces)
+   - **To Email** (on the right): `{{to_email}}`
+   - **From Name:** `ChatGPT Clone`
 
-Locally you can skip Brevo: the reset link is then printed in the backend terminal.
+   Save it and copy its **Template ID** (e.g. `template_xyz789`).
+4. **Account → General:** copy the **Public Key**. On the same page, copy the **Private Key**: it is like a password, never put it in the frontend or in a screenshot.
+5. **Account → Security:** turn on **"Allow EmailJS API for non-browser applications"** (the backend is not a browser) and save.
+6. In Render, open the backend's **Environment** and add:
+
+   | Key                   | Value                                          |
+   | --------------------- | ---------------------------------------------- |
+   | `EMAILJS_SERVICE_ID`  | from step 2                                    |
+   | `EMAILJS_TEMPLATE_ID` | from step 3                                    |
+   | `EMAILJS_PUBLIC_KEY`  | from step 4                                    |
+   | `EMAILJS_PRIVATE_KEY` | from step 4                                    |
+   | `APP_URL`             | `https://chatgpt-clone-evangadi.vercel.app` (no `/` at the end) |
+
+7. Save; Render restarts the backend. Test it: **Log in → Forgot password?** with your own account's email.
+
+### Option 2: Brevo
+
+Free for 300 emails a day, but Brevo only sends after it has verified your phone by SMS, which may not arrive for some countries.
+
+1. Sign up at [brevo.com](https://www.brevo.com/) (free plan) and verify your phone.
+2. **Settings → Senders, Domains & Dedicated IPs → Senders → Add a sender:** your own email address. Brevo sends you an email to confirm it.
+3. **Settings → SMTP & API → API Keys → Generate a new API key.** Copy it (it is shown only once).
+4. In Render's **Environment** add `BREVO_API_KEY`, `EMAIL_FROM` (the sender address), `EMAIL_FROM_NAME` (`ChatGPT Clone`) and `APP_URL` as above.
+
+If both are set, EmailJS is used. If an email does not arrive, Render's **Logs** show why the service refused it (never the keys). The first emails may land in spam.
 
 ## Updating
 

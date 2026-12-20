@@ -1,0 +1,161 @@
+/* Log in / Sign up page: one card in the middle of the screen */
+.page {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+  overflow-y: auto;
+  background-color: var(--bg-main);
+}
+
+.card {
+  width: 100%;
+  max-width: 380px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.logo {
+  width: 44px;
+  height: 44px;
+  align-self: center;
+  color: var(--text-primary);
+}
+
+.title {
+  margin: 4px 0 0;
+  text-align: center;
+  font-size: 26px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.subtitle {
+  margin: 0 0 6px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.field input {
+  width: 100%;
+  padding: 12px 14px;
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 15px;
+  outline: none;
+}
+
+.field input:focus {
+  border-color: #10a37f;
+}
+
+.passwordBox {
+  position: relative;
+}
+
+.passwordBox input {
+  padding-right: 44px;
+}
+
+.eye {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+  display: flex;
+  padding: 6px;
+  background: none;
+  border: none;
+  border-radius: 8px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.eye:hover {
+  color: var(--text-primary);
+}
+
+.hint {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.error,
+.notice {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+
+.error {
+  background-color: rgba(239, 68, 68, 0.12);
+  color: #f87171;
+}
+
+:root[data-theme='light'] .error {
+  color: #b91c1c;
+}
+
+.notice {
+  background-color: var(--bg-soft);
+  color: var(--text-primary);
+}
+
+.submit {
+  margin-top: 4px;
+  padding: 12px;
+  background-color: var(--text-primary);
+  border: none;
+  border-radius: 999px;
+  color: var(--bg-main);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.submit:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.submit:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.switch {
+  margin: 0;
+  text-align: center;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.switch button {
+  padding: 0;
+  background: none;
+  border: none;
+  color: #10a37f;
+  font-family: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.switch button:hover {
+  text-decoration: underline;
+}

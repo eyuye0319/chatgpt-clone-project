@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, PanelLeftOpen, Share, SquarePen } from 'lucide-react';
 import styles from './ChatHeader.module.css';
+import { initials } from '../../utils/initials';
 
 // Top bar: the model picker (like ChatGPT's "ChatGPT ˅" menu) and,
 // when the sidebar is hidden, buttons to open it and to start a new chat.
@@ -14,6 +15,7 @@ export default function ChatHeader({
   onNewChat,
   onShare, // only passed while a saved chat is open
   onOpenSettings, // only passed while the sidebar (with the profile row) is closed
+  user, // the logged-in user: their initials in the avatar
 }) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const pickerRef = useRef(null);
@@ -117,7 +119,7 @@ export default function ChatHeader({
             aria-label='Settings'
             onClick={onOpenSettings}
           >
-            IT
+            {initials(user?.name)}
           </button>
         )}
       </div>

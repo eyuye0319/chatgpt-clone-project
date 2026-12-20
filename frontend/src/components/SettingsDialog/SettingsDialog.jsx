@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArchiveRestore, MessageSquare, Trash2 } from 'lucide-react';
+import { ArchiveRestore, LogOut, MessageSquare, Trash2 } from 'lucide-react';
 import Modal from '../Modal/Modal';
 import ConfirmDialog from '../ConfirmDialog/ConfirmDialog';
 import { getArchivedChats } from '../../api/chatApi';
@@ -8,14 +8,17 @@ import styles from './SettingsDialog.module.css';
 
 const THEME_LABELS = { system: 'System', dark: 'Dark', light: 'Light' };
 
-// Settings (opened from the avatar in the header), like ChatGPT's:
-// the theme, and the archived chats (open, unarchive or delete them).
+// Settings (opened from the profile row or the avatar), like ChatGPT's:
+// the account (log out), the theme, and the archived chats (open, unarchive
+// or delete them).
 export default function SettingsDialog({
   theme,
   onThemeChange,
   onOpenChat, // (chatId) open an archived chat
   onUnarchive, // (chatId) back to Recents
   onDeleteChat, // (chatId)
+  user, // the logged-in user { name, email }
+  onLogout,
   onClose,
 }) {
   const [archived, setArchived] = useState(null); // null while loading
@@ -42,6 +45,20 @@ export default function SettingsDialog({
 
   return (
     <Modal title='Settings' onClose={onClose} wide>
+      <section className={styles.section}>
+        <h3 className={styles.heading}>Account</h3>
+        <div className={styles.account}>
+          <div className={styles.accountText}>
+            <span className={styles.accountName}>{user?.name}</span>
+            <span className={styles.accountEmail}>{user?.email}</span>
+          </div>
+          <button type='button' className={styles.logoutBtn} onClick={onLogout}>
+            <LogOut size={16} />
+            Log out
+          </button>
+        </div>
+      </section>
+
       <section className={styles.section}>
         <h3 className={styles.heading}>Theme</h3>
         <div className={styles.segmented} role='radiogroup' aria-label='Theme'>

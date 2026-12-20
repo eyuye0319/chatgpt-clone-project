@@ -2,15 +2,15 @@
 // Controllers call these functions instead of writing SQL themselves.
 const db = require("../config/db");
 
-// Get every message of one browser's chats (ownerId = its X-Client-Id), oldest first
-const findAll = async (ownerId) => {
+// Get every message of one user's chats, oldest first
+const findAll = async (userId) => {
   const [rows] = await db.query(
     `SELECT m.id, m.role, m.content, m.created_at
      FROM conversations m
      JOIN chats c ON c.id = m.chat_id
-     WHERE c.owner_id = ?
+     WHERE c.user_id = ?
      ORDER BY m.id ASC`,
-    [ownerId]
+    [userId]
   );
   return rows;
 };

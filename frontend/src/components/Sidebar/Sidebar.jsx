@@ -14,6 +14,7 @@ import ChatItem from '../ChatItem/ChatItem';
 import ConfirmDialog from '../ConfirmDialog/ConfirmDialog';
 import NameDialog from '../NameDialog/NameDialog';
 import SearchChats from '../SearchChats/SearchChats';
+import { initials } from '../../utils/initials';
 import styles from './Sidebar.module.css';
 
 export default function Sidebar({
@@ -40,6 +41,7 @@ export default function Sidebar({
   onRenameProject,
   onDeleteProject,
   isBusy,
+  user, // the logged-in user { name, email }, shown in the profile row
 }) {
   const isChatView = activeView === 'chat';
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -207,18 +209,18 @@ export default function Sidebar({
         )}
       </div>
 
-      {/* Bottom: the profile row, like ChatGPT. There are no accounts, so it
-          shows a guest on the free plan; it opens Settings. */}
+      {/* Bottom: the profile row, like ChatGPT: the logged-in user. It opens
+          Settings (theme, archived chats, log out). */}
       <button
         type='button'
         className={styles.profile}
         title='Settings'
         onClick={onOpenSettings}
       >
-        <span className={styles.avatar}>IT</span>
+        <span className={styles.avatar}>{initials(user?.name)}</span>
         <span className={styles.profileText}>
-          <span className={styles.profileName}>Guest</span>
-          <span className={styles.profilePlan}>Free</span>
+          <span className={styles.profileName}>{user?.name}</span>
+          <span className={styles.profilePlan}>{user?.email}</span>
         </span>
       </button>
 

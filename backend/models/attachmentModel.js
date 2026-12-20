@@ -1,7 +1,7 @@
 // All SQL for the attachments table lives in this file.
 // Each file has a random access_key. The browser loads a file with
-// <img src=".../attachments/:id?key=...">, which cannot send the X-Client-Id
-// header, so the key in the URL is what keeps other people's files private.
+// <img src=".../attachments/:id?key=...">, which cannot send the login token,
+// so the key in the URL is what keeps other people's files private.
 const crypto = require("crypto");
 const db = require("../config/db");
 
@@ -56,19 +56,19 @@ const findByIdAndKey = async (id, key) => {
   return rows[0];
 };
 
-// The images (not PDFs) in one browser's chats, newest first, with the chat
+// The images (not PDFs) in one user's chats, newest first, with the chat
 // each belongs to. Used by the "Images" gallery. File bytes are not included.
-const findImages = async (ownerId, limit = 200) => {
+const findImages = async (userId, limit = 200) => {
   const [rows] = await db.query(
     `SELECT a.id, a.name, a.mime_type, a.access_key, a.created_at,
             ch.id AS chat_id, ch.title AS chat_title
      FROM attachments a
      JOIN conversations c ON c.id = a.conversation_id
      JOIN chats ch ON ch.id = c.chat_id
-     WHERE ch.owner_id = ? AND a.mime_type LIKE 'image/%'
+     WHERE ch.user_id = ? AND a.mime_type LIKE 'image/%'
      ORDER BY a.id DESC
      LIMIT ?`,
-    [ownerId, limit]
+    [userId, limit]
   );
   return rows.map((row) => ({
     id: row.id,

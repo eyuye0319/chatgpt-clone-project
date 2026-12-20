@@ -4,12 +4,36 @@ CREATE DATABASE IF NOT EXISTS chatgpt_clone;
 -- Switch to it
 USE chatgpt_clone;
 
+-- Accounts. Only a scrypt hash of the password is saved (utils/passwords.js).
+CREATE TABLE IF NOT EXISTS users (
+  id            INT AUTO_INCREMENT PRIMARY KEY,
+  name          VARCHAR(50) NOT NULL,
+  email         VARCHAR(254) NOT NULL,
+  password_hash VARCHAR(255) NOT NULL,
+  created_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE INDEX idx_users_email (email)
+);
+
+-- Logins: the SHA-256 hash of each login token (the token itself is only in the browser)
+CREATE TABLE IF NOT EXISTS sessions (
+  id         INT AUTO_INCREMENT PRIMARY KEY,
+  user_id    INT NOT NULL,
+  token_hash CHAR(64) NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  expires_at TIMESTAMP NOT NULL,
+  UNIQUE INDEX idx_sessions_token (token_hash),
+  CONSTRAINT fk_sessions_user
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
 -- Projects: folders that group chats (sidebar "Projects")
 CREATE TABLE IF NOT EXISTS projects (
   id         INT AUTO_INCREMENT PRIMARY KEY,
   name       VARCHAR(100) NOT NULL,
-  owner_id   VARCHAR(64) NULL, -- the browser that made it (X-Client-Id header)
+  user_id    INT NULL, -- the account it belongs to; only that user sees it
+  owner_id   VARCHAR(64) NULL, -- before accounts: the browser that made it
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_projects_user (user_id),
   INDEX idx_projects_owner (owner_id)
 );
 
@@ -23,10 +47,12 @@ CREATE TABLE IF NOT EXISTS chats (
   archived_at TIMESTAMP NULL, -- archived chats are hidden from Recents
   share_token VARCHAR(32) NULL, -- random id in the shared link /share/<token>
   shared_message_id INT NULL, -- the shared link shows the chat up to here
-  owner_id   VARCHAR(64) NULL, -- the browser that made it; only it sees the chat
+  user_id    INT NULL, -- the account it belongs to; only that user sees it
+  owner_id   VARCHAR(64) NULL, -- before accounts: the browser that made it
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   UNIQUE INDEX idx_chats_share_token (share_token),
+  INDEX idx_chats_user (user_id),
   INDEX idx_chats_owner (owner_id),
   -- Deleting a project keeps its chats (they leave the project)
   CONSTRAINT fk_chats_project

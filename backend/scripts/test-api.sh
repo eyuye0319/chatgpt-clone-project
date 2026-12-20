@@ -5,16 +5,32 @@
 BASE_URL="${BASE_URL:-http://localhost:3777}"
 FAILED=0
 
-# Each run is a new "browser": its own X-Client-Id, so it starts with no
-# chats and never touches the chats you see in the app.
-CLIENT_ID="test-$(date +%s)-$RANDOM-browser-a"
-OTHER_ID="test-$(date +%s)-$RANDOM-browser-b"
-AS="$CLIENT_ID" # the browser a request is sent as; AS="" sends no header
+# Each run signs up two new test accounts (A and B) with random emails, so
+# the tests never touch your own chats. Requests are sent as A unless a
+# check says AS="$TOKEN_B" (as B) or AS="" (not logged in).
+RUN="$(date +%s)-$RANDOM"
+PASSWORD="test-password-1"
 
-# curl with the X-Client-Id header of $AS
+# Sign up and print the login token
+signup_token() {
+  curl -s -m 30 -X POST "$BASE_URL/api/auth/signup" \
+    -H "Content-Type: application/json" \
+    -d "{\"name\":\"Test $1\",\"email\":\"test-$RUN-$1@example.com\",\"password\":\"$PASSWORD\"}" |
+    grep -o '"token":"[^"]*"' | cut -d'"' -f4
+}
+
+TOKEN_A=$(signup_token a)
+TOKEN_B=$(signup_token b)
+if [ -z "$TOKEN_A" ] || [ -z "$TOKEN_B" ]; then
+  echo "FAIL  could not sign up the test accounts"
+  exit 1
+fi
+AS="$TOKEN_A"
+
+# curl with the login token of $AS
 curl_as() {
   if [ -n "$AS" ]; then
-    curl -H "X-Client-Id: $AS" "$@"
+    curl -H "Authorization: Bearer $AS" "$@"
   else
     curl "$@"
   fi
@@ -259,18 +275,64 @@ check "GET unknown attachment" 404 \
 check "Unknown route" 404 \
   "$BASE_URL/api/hello"
 
-# ---- Private chats: each browser sees only its own ----
+# ---- Accounts ----
 
-AS="" check "GET chats without X-Client-Id" 400 \
+AS="" check "GET chats when not logged in" 401 \
   "$BASE_URL/api/chat/chats"
 
-AS="bad id!" check "GET chats with invalid X-Client-Id" 400 \
+AS="not-a-real-token-not-a-real-token-123456789" check "GET chats with a wrong token" 401 \
   "$BASE_URL/api/chat/chats"
 
-AS="" check "GET apps needs no X-Client-Id" 200 \
+AS="" check "GET apps needs no login" 200 \
   "$BASE_URL/api/chat/apps"
 
-# Browser A asks a question with a small image (a 1x1 PNG)
+check_body "GET me returns the user" "test-$RUN-a@example.com" \
+  "$BASE_URL/api/auth/me"
+
+check_body "The password hash is never sent" '"user":{"id":[0-9]*,"name":"Test a","email":"[^"]*"}' \
+  "$BASE_URL/api/auth/me"
+
+AS="" check "Sign up with the same email" 409 \
+  -X POST "$BASE_URL/api/auth/signup" \
+  -H "Content-Type: application/json" \
+  -d "{\"name\":\"Again\",\"email\":\"TEST-$RUN-A@example.com\",\"password\":\"$PASSWORD\"}"
+
+AS="" check "Sign up with a short password" 400 \
+  -X POST "$BASE_URL/api/auth/signup" \
+  -H "Content-Type: application/json" \
+  -d "{\"name\":\"Short\",\"email\":\"short-$RUN@example.com\",\"password\":\"abc1\"}"
+
+AS="" check "Sign up with a password without a number" 400 \
+  -X POST "$BASE_URL/api/auth/signup" \
+  -H "Content-Type: application/json" \
+  -d "{\"name\":\"Letters\",\"email\":\"letters-$RUN@example.com\",\"password\":\"onlyletters\"}"
+
+AS="" check "Sign up with an invalid email" 400 \
+  -X POST "$BASE_URL/api/auth/signup" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Bad","email":"not-an-email","password":"good-password-1"}'
+
+AS="" check "Sign up without a name" 400 \
+  -X POST "$BASE_URL/api/auth/signup" \
+  -H "Content-Type: application/json" \
+  -d "{\"email\":\"noname-$RUN@example.com\",\"password\":\"$PASSWORD\"}"
+
+AS="" check "Log in with the right password (email in capitals)" 200 \
+  -X POST "$BASE_URL/api/auth/login" \
+  -H "Content-Type: application/json" \
+  -d "{\"email\":\"TEST-$RUN-A@EXAMPLE.COM\",\"password\":\"$PASSWORD\"}"
+
+AS="" check "Log in with a wrong password" 401 \
+  -X POST "$BASE_URL/api/auth/login" \
+  -H "Content-Type: application/json" \
+  -d "{\"email\":\"test-$RUN-a@example.com\",\"password\":\"wrong-password-1\"}"
+
+AS="" check_body "Wrong password and unknown email get the same message" '"Email or password is incorrect."' \
+  -X POST "$BASE_URL/api/auth/login" \
+  -H "Content-Type: application/json" \
+  -d "{\"email\":\"nobody-$RUN@example.com\",\"password\":\"$PASSWORD\"}"
+
+# User A asks a question with a small image (a 1x1 PNG)
 PNG="iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAwS2OUAAAAABJRU5ErkJggg=="
 CHAT_JSON=$(curl_as -s -m 100 -X POST "$BASE_URL/api/chat/conversations" \
   -H "Content-Type: application/json" \
@@ -280,44 +342,44 @@ FILE_ID=$(echo "$CHAT_JSON" | grep -o '"attachments":\[{"id":[0-9]*' | grep -o '
 FILE_KEY=$(echo "$CHAT_JSON" | grep -o '"key":"[A-Za-z0-9_-]*"' | head -1 | cut -d'"' -f4)
 
 if [ -n "$CHAT_ID" ] && [ -n "$FILE_ID" ] && [ -n "$FILE_KEY" ]; then
-  echo "PASS  Browser A created chat $CHAT_ID with file $FILE_ID"
+  echo "PASS  User A created chat $CHAT_ID with file $FILE_ID"
 else
-  echo "FAIL  Browser A could not create a chat with a file"
+  echo "FAIL  User A could not create a chat with a file"
   FAILED=1
 fi
 
-check_body "Browser A sees its chat" "\"id\":$CHAT_ID," \
+check_body "User A sees its chat" "\"id\":$CHAT_ID," \
   "$BASE_URL/api/chat/chats"
 
-AS="$OTHER_ID" check_body "Browser B sees no chats" '"chats":\[\]' \
+AS="$TOKEN_B" check_body "User B sees no chats" '"chats":\[\]' \
   "$BASE_URL/api/chat/chats"
 
-AS="$OTHER_ID" check "Browser B cannot read A's chat" 404 \
+AS="$TOKEN_B" check "User B cannot read A's chat" 404 \
   "$BASE_URL/api/chat/conversations?chatId=$CHAT_ID"
 
-AS="$OTHER_ID" check "Browser B cannot rename A's chat" 404 \
+AS="$TOKEN_B" check "User B cannot rename A's chat" 404 \
   -X PATCH "$BASE_URL/api/chat/chats/$CHAT_ID" \
   -H "Content-Type: application/json" \
   -d '{"title":"Hacked"}'
 
-AS="$OTHER_ID" check "Browser B cannot continue A's chat" 404 \
+AS="$TOKEN_B" check "User B cannot continue A's chat" 404 \
   -X POST "$BASE_URL/api/chat/conversations" \
   -H "Content-Type: application/json" \
   -d "{\"question\":\"Hi\",\"chatId\":$CHAT_ID}"
 
-AS="$OTHER_ID" check "Browser B cannot share A's chat" 404 \
+AS="$TOKEN_B" check "User B cannot share A's chat" 404 \
   -X POST "$BASE_URL/api/chat/chats/$CHAT_ID/share"
 
-AS="$OTHER_ID" check "Browser B cannot delete A's chat" 404 \
+AS="$TOKEN_B" check "User B cannot delete A's chat" 404 \
   -X DELETE "$BASE_URL/api/chat/chats/$CHAT_ID"
 
-AS="$OTHER_ID" check_body "Browser B's search does not find A's chat" '"chats":\[\]' \
+AS="$TOKEN_B" check_body "User B's search does not find A's chat" '"chats":\[\]' \
   "$BASE_URL/api/chat/chats?search=color"
 
-AS="$OTHER_ID" check_body "Browser B's gallery is empty" '"images":\[\]' \
+AS="$TOKEN_B" check_body "User B's gallery is empty" '"images":\[\]' \
   "$BASE_URL/api/chat/images"
 
-check_body "Browser A's gallery has the image" "\"id\":$FILE_ID," \
+check_body "User A's gallery has the image" "\"id\":$FILE_ID," \
   "$BASE_URL/api/chat/images"
 
 AS="" check "File without its key" 404 \
@@ -326,7 +388,7 @@ AS="" check "File without its key" 404 \
 AS="" check "File with a wrong key" 404 \
   "$BASE_URL/api/chat/attachments/$FILE_ID?key=AAAAAAAAAAAAAAAAAAAAAA"
 
-AS="" check "File with its key (no X-Client-Id needed)" 200 \
+AS="" check "File with its key (no login needed)" 200 \
   "$BASE_URL/api/chat/attachments/$FILE_ID?key=$FILE_KEY"
 
 # Projects
@@ -334,20 +396,20 @@ PROJECT_ID=$(curl_as -s -X POST "$BASE_URL/api/chat/projects" \
   -H "Content-Type: application/json" \
   -d '{"name":"Private project"}' | grep -o '"id":[0-9]*' | head -1 | grep -o '[0-9]*$')
 
-AS="$OTHER_ID" check_body "Browser B sees no projects" '"projects":\[\]' \
+AS="$TOKEN_B" check_body "User B sees no projects" '"projects":\[\]' \
   "$BASE_URL/api/chat/projects"
 
-AS="$OTHER_ID" check "Browser B cannot rename A's project" 404 \
+AS="$TOKEN_B" check "User B cannot rename A's project" 404 \
   -X PATCH "$BASE_URL/api/chat/projects/$PROJECT_ID" \
   -H "Content-Type: application/json" \
   -d '{"name":"Hacked"}'
 
-AS="$OTHER_ID" check "Browser B cannot start a chat in A's project" 404 \
+AS="$TOKEN_B" check "User B cannot start a chat in A's project" 404 \
   -X POST "$BASE_URL/api/chat/conversations" \
   -H "Content-Type: application/json" \
   -d "{\"question\":\"Hi\",\"projectId\":$PROJECT_ID}"
 
-AS="$OTHER_ID" check "Browser B cannot delete A's project" 404 \
+AS="$TOKEN_B" check "User B cannot delete A's project" 404 \
   -X DELETE "$BASE_URL/api/chat/projects/$PROJECT_ID"
 
 # Shared link: readable by anyone, with its files
@@ -356,17 +418,23 @@ SHARE_TOKEN=$(curl_as -s -X POST "$BASE_URL/api/chat/chats/$CHAT_ID/share" | gre
 AS="" check_body "Anyone can open A's shared link, with the file key" "\"key\":\"$FILE_KEY\"" \
   "$BASE_URL/api/chat/share/$SHARE_TOKEN"
 
-# Clean up browser A's test data
-check "Browser A deletes its project" 200 \
+# Clean up user A's test data
+check "User A deletes its project" 200 \
   -X DELETE "$BASE_URL/api/chat/projects/$PROJECT_ID"
 
-check "Browser A deletes its chat" 200 \
+check "User A deletes its chat" 200 \
   -X DELETE "$BASE_URL/api/chat/chats/$CHAT_ID"
 
-# The other checks above also made chats as this test browser: delete them,
+# The other checks above also made chats as test user A: delete them,
 # so a test run leaves nothing behind
 for id in $(curl_as -s "$BASE_URL/api/chat/chats" | grep -o '"id":[0-9]*' | grep -o '[0-9]*'); do
   curl_as -s -o /dev/null -X DELETE "$BASE_URL/api/chat/chats/$id"
 done
+
+check "Log out" 200 \
+  -X POST "$BASE_URL/api/auth/logout"
+
+check "The token stops working after logging out" 401 \
+  "$BASE_URL/api/chat/chats"
 
 exit $FAILED

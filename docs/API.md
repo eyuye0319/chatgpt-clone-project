@@ -4,19 +4,65 @@ Base URL: `http://localhost:3777/api`
 
 All responses are JSON and include a `success` field. Errors also include a `message` field, which the frontend shows in the chat.
 
-## Private chats: the `X-Client-Id` header
+## Accounts and logging in
 
-There are no accounts. Instead, the React app makes a random id the first time a browser opens it (16 random bytes, saved in `localStorage` as `clientId`) and sends it with **every** request:
+Every `/chat/...` endpoint needs a logged-in user, except the public ones listed below. Sign up or log in to get a **token**, then send it with every request:
 
 ```
-X-Client-Id: 771d63b29310184646625c2005112068
+Authorization: Bearer <token>
 ```
 
-Chats and projects are saved with this id, and every endpoint only returns or changes the chats, messages, projects and images of the id that asks. Another browser's chat is answered with `404 Chat not found.`, as if it did not exist. The id must be 16–64 letters, digits, `-` or `_`; a missing or invalid id gets `400 Missing or invalid X-Client-Id header.`
+Each user only sees and changes their own chats, messages, projects and images. Another user's chat is answered with `404 Chat not found.`, as if it did not exist. A missing, wrong, expired or logged-out token gets `401 Please log in.`, and the React app then shows the login page.
 
-Public endpoints that need **no** `X-Client-Id`: `GET /chat/share/:token`, `GET /chat/attachments/:id?key=...`, `GET /chat/apps` and `GET /chat/models`.
+**How passwords and tokens are kept safe**
+- The password is never saved. Only a **scrypt** hash with a random salt is stored (`users.password_hash`, see `backend/utils/passwords.js`).
+- The token is 32 random bytes. The database keeps only its **SHA-256 hash** (`sessions.token_hash`), so a copy of the database cannot be used to log in. A token works for 30 days; **Log out** deletes it at once.
+- A wrong password and an unknown email get the same answer, `401 Email or password is incorrect.`, and take the same time.
+- **10 failed logins** from one IP address within 15 minutes block further logins from it for the rest of those 15 minutes (`429`). At most 10 new accounts per IP per hour.
 
-Chats saved before this change have no owner, so no browser sees them any more (they are not deleted). Clearing the browser's data makes a new id, and the old chats can no longer be opened from that browser.
+**Public endpoints** (no login): `GET /chat/share/:token`, `GET /chat/attachments/:id?key=...`, `GET /chat/apps` and `GET /chat/models`.
+
+**Chats from before accounts:** for a while each browser had its own chats, saved with a random browser id. The React app sends that id as `X-Client-Id` when signing up or logging in, and the chats and projects of that browser move into the account.
+
+### POST `/auth/signup` → `201 Created`
+
+```json
+{ "name": "Abebe Kebede", "email": "abebe@example.com", "password": "my-secret-pass-9" }
+```
+
+- `name`: 1–50 characters.
+- `email`: a valid address, at most 254 characters. Saved in lowercase, so `Abebe@Example.com` is the same account.
+- `password`: 8–128 characters, with at least one letter and one number.
+
+Returns the user and a token (the user is logged in at once):
+
+```json
+{
+  "success": true,
+  "data": {
+    "user": { "id": 1, "name": "Abebe Kebede", "email": "abebe@example.com" },
+    "token": "Xq3Vh0xLr8mK2pYtB1sWcZa9Xq3Vh0xLr8mK2pYtB1s"
+  }
+}
+```
+
+`409` when the email already has an account.
+
+### POST `/auth/login` → `200 OK`
+
+```json
+{ "email": "abebe@example.com", "password": "my-secret-pass-9" }
+```
+
+Returns the same `{ user, token }` as sign-up. `401 Email or password is incorrect.` otherwise.
+
+### GET `/auth/me` → `200 OK`
+
+With `Authorization: Bearer <token>`: `{ "user": { "id", "name", "email" } }`. The app calls it on start to check a saved login.
+
+### POST `/auth/logout` → `200 OK`
+
+With `Authorization: Bearer <token>`: the token stops working at once.
 
 ---
 
@@ -158,7 +204,7 @@ When Regenerate or Edit created several **versions** of a message, only the vers
 
 | Query     | Required | Description                                                  |
 | --------- | -------- | ------------------------------------------------------------ |
-| `chatId`  | No       | Positive whole number. Without it, all messages of all of this browser's chats are returned. |
+| `chatId`  | No       | Positive whole number. Without it, all messages of all of the user's chats are returned. |
 
 ### Response `200 OK`
 
@@ -278,13 +324,13 @@ If the request is invalid (missing question, unknown chat, …) the response is 
 
 Returns a saved file itself (not JSON), with its original `Content-Type`. The frontend uses this URL in `<img src>` for images and as a link for PDFs.
 
-An `<img>` cannot send the `X-Client-Id` header, so each file has its own random `key` (22 characters) instead: it comes with the file's info in messages, the Images gallery and shared links (`{ "id": 3, "name": "error.png", "mimeType": "image/png", "key": "..." }`). Without the right key the answer is `404 Attachment not found.`, so nobody can open files by trying ids.
+An `<img>` cannot send the login token, so each file has its own random `key` (22 characters) instead: it comes with the file's info in messages, the Images gallery and shared links (`{ "id": 3, "name": "error.png", "mimeType": "image/png", "key": "..." }`). Without the right key the answer is `404 Attachment not found.`, so nobody can open files by trying ids.
 
 ---
 
 ## GET `/chat/images`
 
-Lists the **images** attached in this browser's chats (PDFs are left out), newest first, at most 200. The sidebar's **Images** page shows them as a gallery; clicking one opens its chat. Only file information is returned: each image itself is loaded from `GET /chat/attachments/:id?key=<key>`.
+Lists the **images** attached in the user's chats (PDFs are left out), newest first, at most 200. The sidebar's **Images** page shows them as a gallery; clicking one opens its chat. Only file information is returned: each image itself is loaded from `GET /chat/attachments/:id?key=<key>`.
 
 ### Response `200 OK`
 
@@ -428,8 +474,11 @@ To start a chat inside a project, send `projectId` with the first question (see 
 | 404    | `chatId` does not exist                | `Chat not found.`                                                  |
 | 400    | Too many files, wrong type, empty, invalid or over 5 MB | e.g. `a.exe: only PNG, JPEG, WebP images and PDF files are supported.` |
 | 400    | `thinking` is not `true`/`false`       | `thinking must be true or false.`                                  |
-| 400    | `X-Client-Id` header missing or invalid | `Missing or invalid X-Client-Id header.`                          |
-| 404    | Chat or project of another browser     | `Chat not found.` / `Project not found.`                           |
+| 401    | Not logged in, or the token is wrong, expired or logged out | `Please log in.`                       |
+| 401    | Wrong email or password at login       | `Email or password is incorrect.`                                  |
+| 409    | Sign-up with an email that has an account | `An account with this email already exists. Please log in.`     |
+| 429    | Too many failed logins / new accounts from one IP | `Too many failed logins. Please wait 15 minutes and try again.` |
+| 404    | Chat or project of another user        | `Chat not found.` / `Project not found.`                           |
 | 404    | Attachment id does not exist, or wrong/missing `key` | `Attachment not found.`                              |
 | 413    | Request body larger than 25 MB         | `The request is too large. Attach smaller files.`                  |
 | 404    | Unknown URL                            | `Route not found: <METHOD> <URL>`                                  |

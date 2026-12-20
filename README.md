@@ -38,7 +38,7 @@ The backend runs on Render's free plan, which sleeps after 15 minutes without vi
 
 ## Features
 
-- **Private chats without sign-up:** each browser gets a secret random id the first time it opens the app, and only sees its own chats, projects and images. Shared links still work for anyone, and each file has its own secret key in its address ([details](docs/API.md#private-chats-the-x-client-id-header)).
+- **Accounts:** sign up and log in with email and password, like ChatGPT. Each user only sees their own chats, projects and images, on any device and browser. Passwords are stored only as scrypt hashes, login tokens only as SHA-256 hashes, and repeated wrong passwords are blocked for 15 minutes. **Settings → Log out** ends the login. Shared links still work for anyone, and each file has its own secret key in its address ([details](docs/API.md#accounts-and-logging-in)).
 - **Works on phones:** on a small screen the sidebar opens over the chat (tap outside to close), and wide tables and code scroll sideways.
 - Ask programming, software engineering, computer science and IT questions; answers are rendered as Markdown with syntax-highlighted code.
 - Off-topic questions get a polite rejection.
@@ -103,7 +103,10 @@ chatgpt-clone/
 │   ├── services/geminiService.js      # Gemini API calls + system instruction
 │   ├── services/apps.js               # Apps and Codex: their rules for the AI
 │   ├── middleware/errorHandler.js     # 404 and error responses
-│   ├── middleware/clientId.js         # X-Client-Id: each browser's private chats
+│   ├── middleware/auth.js             # Login check: who is asking (Bearer token)
+│   ├── middleware/rateLimit.js        # Blocks repeated wrong passwords
+│   ├── controllers/authController.js  # Sign up, log in, log out
+│   ├── utils/passwords.js             # scrypt password hashing
 │   ├── db/schema.sql                  # Database and table definitions
 │   ├── db/setupSchema.js              # Adds missing tables/columns when the server starts
 │   ├── db/migrations/                 # Upgrades for existing databases
@@ -122,6 +125,10 @@ chatgpt-clone/
 
 | Method | Endpoint                   | Description                                |
 | ------ | -------------------------- | ------------------------------------------ |
+| POST   | `/api/auth/signup`         | Create an account: `{ "name", "email", "password" }` → `{ user, token }` |
+| POST   | `/api/auth/login`          | Log in: `{ "email", "password" }` → `{ user, token }` |
+| GET    | `/api/auth/me`             | The logged-in user                         |
+| POST   | `/api/auth/logout`         | End the login (the token stops working)    |
 | GET    | `/api/chat/chats?search=docker` | List chats, most recent first (`search` is optional; `?archived=true` lists archived chats) |
 | PATCH  | `/api/chat/chats/:id`      | Rename, move and/or archive a chat: `{ "title": "...", "projectId": 3, "archived": true }` |
 | POST   | `/api/chat/chats/:id/share` | Create or update the chat's shared link |
@@ -141,6 +148,8 @@ chatgpt-clone/
 | POST   | `/api/chat/conversations`  | Send `{ "question": "...", "chatId": 2 }`, get AI reply (no `chatId` = new chat) |
 | POST   | `/api/chat/conversations/stream` | Same body; the answer arrives piece by piece (used by the app) |
 
+All `/api/chat` endpoints except shared links, files, apps and models need `Authorization: Bearer <token>`.
+
 Full request/response examples and error codes: [docs/API.md](docs/API.md)
 
 ## Getting started
@@ -151,7 +160,7 @@ Full request/response examples and error codes: [docs/API.md](docs/API.md)
 mysql -u root -p < backend/db/schema.sql
 ```
 
-**Upgrading an older database?** Run each migration once, in order. Nothing is deleted: `001` moves existing messages into a chat called "Earlier conversation", `002` adds the table for attached files, `003` adds projects, `004` remembers which app a chat uses, `005` adds message versions (existing chats keep all their messages), and `006` adds archived chats and shared links. `007` (private chats per browser) is applied by the backend itself when it starts; chats saved before it have no owner, so no browser sees them any more.
+**Upgrading an older database?** Run each migration once, in order. Nothing is deleted: `001` moves existing messages into a chat called "Earlier conversation", `002` adds the table for attached files, `003` adds projects, `004` remembers which app a chat uses, `005` adds message versions (existing chats keep all their messages), and `006` adds archived chats and shared links. `007` (private chats per browser) and `008` (accounts) are applied by the backend itself when it starts; chats saved before `007` have no owner, so nobody sees them any more.
 
 ```bash
 mysql -u root -p < backend/db/migrations/001_add_chats.sql
@@ -190,7 +199,7 @@ cd backend
 npm run test:api
 ```
 
-The tests act as two new browsers (two random `X-Client-Id`s), so they never touch your own chats, check that one browser can't see or change the other's chats, projects and files, and delete their test chats at the end.
+The tests sign up two new test accounts (random emails), so they never touch your own chats. They check sign-up and login rules, that one user can't see or change the other's chats, projects and files, and that logging out ends the login; at the end they delete their test chats. The two test accounts stay in the `users` table.
 
 See [docs/TESTING.md](docs/TESTING.md) for the Postman collection and full test cases.
 

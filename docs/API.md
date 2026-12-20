@@ -12,7 +12,7 @@ Every `/chat/...` endpoint needs a logged-in user, except the public ones listed
 Authorization: Bearer <token>
 ```
 
-Each user only sees and changes their own chats, messages, projects and images. Another user's chat is answered with `404 Chat not found.`, as if it did not exist. A missing, wrong, expired or logged-out token gets `401 Please log in.`, and the React app then shows the login page.
+Each user only sees and changes their own chats, messages, projects and images. Another user's chat is answered with `404 Chat not found.`, as if it did not exist. A missing, wrong, expired or logged-out token gets `401 Please log in.`, and the React app then goes back to guest mode and opens the Log in window.
 
 **How passwords and tokens are kept safe**
 - The password is never saved. Only a **scrypt** hash with a random salt is stored (`users.password_hash`, see `backend/utils/passwords.js`).
@@ -20,7 +20,9 @@ Each user only sees and changes their own chats, messages, projects and images. 
 - A wrong password and an unknown email get the same answer, `401 Email or password is incorrect.`, and take the same time.
 - **10 failed logins** from one IP address within 15 minutes block further logins from it for the rest of those 15 minutes (`429`). At most 10 new accounts per IP per hour.
 
-**Public endpoints** (no login): `GET /chat/share/:token`, `GET /chat/attachments/:id?key=...`, `GET /chat/apps` and `GET /chat/models`.
+Logging in is optional: guests chat with [`POST /chat/guest/stream`](#post-chatgueststream), which saves nothing.
+
+**Public endpoints** (no login): `POST /chat/guest/stream`, `GET /chat/share/:token`, `GET /chat/attachments/:id?key=...`, `GET /chat/apps` and `GET /chat/models`.
 
 **Chats from before accounts:** for a while each browser had its own chats, saved with a random browser id. The React app sends that id as `X-Client-Id` when signing up or logging in, and the chats and projects of that browser move into the account.
 
@@ -320,6 +322,38 @@ If the request is invalid (missing question, unknown chat, …) the response is 
 
 ---
 
+## POST `/chat/guest/stream`
+
+Chat **without logging in**, like ChatGPT. Nothing is saved: there is no chat, no message ids and no files stored. So the AI knows what was said before, the client sends the chat so far as `history`.
+
+```json
+{
+  "question": "And how is it different from a virtual machine?",
+  "history": [
+    { "role": "user", "content": "What is Docker?" },
+    { "role": "assistant", "content": "Docker runs apps in containers..." }
+  ],
+  "thinking": false,
+  "deepResearch": false,
+  "appId": null,
+  "model": "flash"
+}
+```
+
+`question`, `attachments`, `thinking`, `deepResearch`, `appId` and `model` work as in `POST /chat/conversations`. `history` is optional: at most 40 messages, each `{ "role": "user" | "assistant", "content": "text" }` (up to 50,000 characters); only the last ones are used.
+
+The answer is NDJSON like `/chat/conversations/stream`, without ids:
+
+```text
+{"type":"start"}
+{"type":"text","text":"A virtual machine runs"}
+{"type":"done","assistantConversation":{"role":"assistant","content":"A virtual machine runs..."}}
+```
+
+At most **20 guest questions per IP per hour** (`429`: *"You've reached the limit for guests. Log in or sign up for free to keep chatting."*).
+
+---
+
 ## GET `/chat/attachments/:id?key=<key>`
 
 Returns a saved file itself (not JSON), with its original `Content-Type`. The frontend uses this URL in `<img src>` for images and as a link for PDFs.
@@ -477,6 +511,7 @@ To start a chat inside a project, send `projectId` with the first question (see 
 | 401    | Not logged in, or the token is wrong, expired or logged out | `Please log in.`                       |
 | 401    | Wrong email or password at login       | `Email or password is incorrect.`                                  |
 | 409    | Sign-up with an email that has an account | `An account with this email already exists. Please log in.`     |
+| 429    | Guest limit reached (20 questions per hour) | `You've reached the limit for guests. Log in or sign up for free to keep chatting.` |
 | 429    | Too many failed logins / new accounts from one IP | `Too many failed logins. Please wait 15 minutes and try again.` |
 | 404    | Chat or project of another user        | `Chat not found.` / `Project not found.`                           |
 | 404    | Attachment id does not exist, or wrong/missing `key` | `Attachment not found.`                              |

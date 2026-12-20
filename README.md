@@ -38,6 +38,8 @@ The backend runs on Render's free plan, which sleeps after 15 minutes without vi
 
 ## Features
 
+- **Private chats without sign-up:** each browser gets a secret random id the first time it opens the app, and only sees its own chats, projects and images. Shared links still work for anyone, and each file has its own secret key in its address ([details](docs/API.md#private-chats-the-x-client-id-header)).
+- **Works on phones:** on a small screen the sidebar opens over the chat (tap outside to close), and wide tables and code scroll sideways.
 - Ask programming, software engineering, computer science and IT questions; answers are rendered as Markdown with syntax-highlighted code.
 - Off-topic questions get a polite rejection.
 - Follow-up questions understand earlier messages in the same chat.
@@ -101,7 +103,9 @@ chatgpt-clone/
 │   ├── services/geminiService.js      # Gemini API calls + system instruction
 │   ├── services/apps.js               # Apps and Codex: their rules for the AI
 │   ├── middleware/errorHandler.js     # 404 and error responses
+│   ├── middleware/clientId.js         # X-Client-Id: each browser's private chats
 │   ├── db/schema.sql                  # Database and table definitions
+│   ├── db/setupSchema.js              # Adds missing tables/columns when the server starts
 │   ├── db/migrations/                 # Upgrades for existing databases
 │   ├── db/clear-conversations.sql     # Deletes all chats, messages and projects
 │   ├── postman/                       # Postman collection with tests
@@ -147,7 +151,7 @@ Full request/response examples and error codes: [docs/API.md](docs/API.md)
 mysql -u root -p < backend/db/schema.sql
 ```
 
-**Upgrading an older database?** Run each migration once, in order. Nothing is deleted: `001` moves existing messages into a chat called "Earlier conversation", `002` adds the table for attached files, `003` adds projects, `004` remembers which app a chat uses, `005` adds message versions (existing chats keep all their messages), and `006` adds archived chats and shared links.
+**Upgrading an older database?** Run each migration once, in order. Nothing is deleted: `001` moves existing messages into a chat called "Earlier conversation", `002` adds the table for attached files, `003` adds projects, `004` remembers which app a chat uses, `005` adds message versions (existing chats keep all their messages), and `006` adds archived chats and shared links. `007` (private chats per browser) is applied by the backend itself when it starts; chats saved before it have no owner, so no browser sees them any more.
 
 ```bash
 mysql -u root -p < backend/db/migrations/001_add_chats.sql
@@ -185,6 +189,8 @@ With the backend running:
 cd backend
 npm run test:api
 ```
+
+The tests act as two new browsers (two random `X-Client-Id`s), so they never touch your own chats, check that one browser can't see or change the other's chats, projects and files, and delete their test chats at the end.
 
 See [docs/TESTING.md](docs/TESTING.md) for the Postman collection and full test cases.
 

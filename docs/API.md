@@ -4,6 +4,20 @@ Base URL: `http://localhost:3777/api`
 
 All responses are JSON and include a `success` field. Errors also include a `message` field, which the frontend shows in the chat.
 
+## Private chats: the `X-Client-Id` header
+
+There are no accounts. Instead, the React app makes a random id the first time a browser opens it (16 random bytes, saved in `localStorage` as `clientId`) and sends it with **every** request:
+
+```
+X-Client-Id: 771d63b29310184646625c2005112068
+```
+
+Chats and projects are saved with this id, and every endpoint only returns or changes the chats, messages, projects and images of the id that asks. Another browser's chat is answered with `404 Chat not found.`, as if it did not exist. The id must be 16–64 letters, digits, `-` or `_`; a missing or invalid id gets `400 Missing or invalid X-Client-Id header.`
+
+Public endpoints that need **no** `X-Client-Id`: `GET /chat/share/:token`, `GET /chat/attachments/:id?key=...`, `GET /chat/apps` and `GET /chat/models`.
+
+Chats saved before this change have no owner, so no browser sees them any more (they are not deleted). Clearing the browser's data makes a new id, and the old chats can no longer be opened from that browser.
+
 ---
 
 ## GET `/chat/chats`
@@ -144,7 +158,7 @@ When Regenerate or Edit created several **versions** of a message, only the vers
 
 | Query     | Required | Description                                                  |
 | --------- | -------- | ------------------------------------------------------------ |
-| `chatId`  | No       | Positive whole number. Without it, all messages of all chats are returned. |
+| `chatId`  | No       | Positive whole number. Without it, all messages of all of this browser's chats are returned. |
 
 ### Response `200 OK`
 
@@ -260,15 +274,17 @@ If the request is invalid (missing question, unknown chat, …) the response is 
 
 ---
 
-## GET `/chat/attachments/:id`
+## GET `/chat/attachments/:id?key=<key>`
 
 Returns a saved file itself (not JSON), with its original `Content-Type`. The frontend uses this URL in `<img src>` for images and as a link for PDFs.
+
+An `<img>` cannot send the `X-Client-Id` header, so each file has its own random `key` (22 characters) instead: it comes with the file's info in messages, the Images gallery and shared links (`{ "id": 3, "name": "error.png", "mimeType": "image/png", "key": "..." }`). Without the right key the answer is `404 Attachment not found.`, so nobody can open files by trying ids.
 
 ---
 
 ## GET `/chat/images`
 
-Lists every **image** attached in any chat (PDFs are left out), newest first, at most 200. The sidebar's **Images** page shows them as a gallery; clicking one opens its chat. Only file information is returned: each image itself is loaded from `GET /chat/attachments/:id`.
+Lists the **images** attached in this browser's chats (PDFs are left out), newest first, at most 200. The sidebar's **Images** page shows them as a gallery; clicking one opens its chat. Only file information is returned: each image itself is loaded from `GET /chat/attachments/:id?key=<key>`.
 
 ### Response `200 OK`
 
@@ -281,6 +297,7 @@ Lists every **image** attached in any chat (PDFs are left out), newest first, at
         "id": 3,
         "name": "error.png",
         "mimeType": "image/png",
+        "key": "q3Vh0xLr8mK2pYtB1sWcZa",
         "createdAt": "2026-12-19T16:30:46.000Z",
         "chatId": 11,
         "chatTitle": "What does this error mean?"
@@ -411,7 +428,9 @@ To start a chat inside a project, send `projectId` with the first question (see 
 | 404    | `chatId` does not exist                | `Chat not found.`                                                  |
 | 400    | Too many files, wrong type, empty, invalid or over 5 MB | e.g. `a.exe: only PNG, JPEG, WebP images and PDF files are supported.` |
 | 400    | `thinking` is not `true`/`false`       | `thinking must be true or false.`                                  |
-| 404    | Attachment id does not exist           | `Attachment not found.`                                            |
+| 400    | `X-Client-Id` header missing or invalid | `Missing or invalid X-Client-Id header.`                          |
+| 404    | Chat or project of another browser     | `Chat not found.` / `Project not found.`                           |
+| 404    | Attachment id does not exist, or wrong/missing `key` | `Attachment not found.`                              |
 | 413    | Request body larger than 25 MB         | `The request is too large. Attach smaller files.`                  |
 | 404    | Unknown URL                            | `Route not found: <METHOD> <URL>`                                  |
 | 502    | Gemini failed (main and fallback model) | `The AI service is not available right now. Please try again.`     |

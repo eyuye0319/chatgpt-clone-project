@@ -3,6 +3,7 @@ const express = require("express");
 // Import the controller functions
 const {
   createConversationStream,
+  createGuestStream,
   deleteChat,
   getApps,
   getModels,
@@ -30,11 +31,21 @@ const { requireAuth } = require("../middleware/auth");
 // Create a router (a mini-app for chat-related URLs)
 const router = express.Router();
 
+const { rateLimit } = require("../middleware/rateLimit");
+
+// Guests use the free Gemini quota too: at most 20 questions per IP per hour
+const guestLimit = rateLimit({
+  max: 20,
+  windowMinutes: 60,
+  message: "You've reached the limit for guests. Log in or sign up for free to keep chatting.",
+});
+
 // Public: no login needed
 router.get("/share/:token", getSharedChat); // read-only shared chat
 router.get("/attachments/:id", getAttachment); // needs the file's ?key=
 router.get("/apps", getApps);
 router.get("/models", getModels);
+router.post("/guest/stream", guestLimit, createGuestStream); // chat without an account (not saved)
 
 // Everything below needs a logged-in user and works with their own chats
 router.use(requireAuth);

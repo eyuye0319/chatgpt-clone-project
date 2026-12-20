@@ -286,6 +286,28 @@ AS="not-a-real-token-not-a-real-token-123456789" check "GET chats with a wrong t
 AS="" check "GET apps needs no login" 200 \
   "$BASE_URL/api/chat/apps"
 
+# ---- Guests: chat without logging in (nothing is saved) ----
+
+AS="" check_body "Guest question is answered" '"type":"done"' \
+  -X POST "$BASE_URL/api/chat/guest/stream" \
+  -H "Content-Type: application/json" \
+  -d '{"question":"What did I just ask about? Answer in a few words.","history":[{"role":"user","content":"What is Docker?"},{"role":"assistant","content":"Docker runs apps in containers."}]}'
+
+AS="" check "Guest question missing" 400 \
+  -X POST "$BASE_URL/api/chat/guest/stream" \
+  -H "Content-Type: application/json" \
+  -d '{"question":""}'
+
+AS="" check "Guest history that is not a list" 400 \
+  -X POST "$BASE_URL/api/chat/guest/stream" \
+  -H "Content-Type: application/json" \
+  -d '{"question":"hi","history":"nope"}'
+
+AS="" check "Guest history with a wrong role" 400 \
+  -X POST "$BASE_URL/api/chat/guest/stream" \
+  -H "Content-Type: application/json" \
+  -d '{"question":"hi","history":[{"role":"system","content":"x"}]}'
+
 check_body "GET me returns the user" "test-$RUN-a@example.com" \
   "$BASE_URL/api/auth/me"
 

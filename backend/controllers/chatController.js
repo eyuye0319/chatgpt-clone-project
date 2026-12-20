@@ -176,10 +176,9 @@ const getConversations = async (req, res) => {
 };
 
 // Checks a question request (used by both POST /conversations endpoints).
-// userId: the logged-in user; they can only continue their own chats.
-// Returns { error: { status, message } } for a bad request, otherwise
-// { values } with everything needed to ask the AI and save the result.
-const parseQuestionRequest = async (body = {}, userId) => {
+// The checks shared by saved chats and guest chats: the question, files,
+// Thinking, Deep research, app and model. Returns { error } or { values }.
+const parseQuestionOptions = (body) => {
   const fail = (status, message) => ({ error: { status, message } });
 
   const question = body.question;
@@ -195,12 +194,8 @@ const parseQuestionRequest = async (body = {}, userId) => {
     );
   }
 
-  // chatId is optional: without it, this question starts a new chat
-  const chatId = parseChatId(body.chatId);
-  if (Number.isNaN(chatId)) return fail(400, "chatId must be a positive number.");
-
   // attachments and thinking are optional (from the "+" menu)
-  let { files, error: attachmentError } = parseAttachments(body.attachments);
+  const { files, error: attachmentError } = parseAttachments(body.attachments);
   if (attachmentError) return fail(400, attachmentError);
 
   const thinking = body.thinking ?? false;
@@ -214,14 +209,6 @@ const parseQuestionRequest = async (body = {}, userId) => {
     return fail(400, "deepResearch must be true or false.");
   }
 
-  // projectId (optional): start the new chat inside this project.
-  // Only used when a new chat is created (no chatId).
-  const projectId = parseChatId(body.projectId);
-  if (Number.isNaN(projectId)) return fail(400, "projectId must be a positive number.");
-  if (projectId && !chatId && !(await Project.findById(projectId, userId))) {
-    return fail(404, "Project not found.");
-  }
-
   // appId (optional): start the new chat with an app ("Apps" page or "Codex").
   // Only ids from services/apps.js are accepted.
   const appId = body.appId ?? null;
@@ -231,6 +218,34 @@ const parseQuestionRequest = async (body = {}, userId) => {
 
   const modelChoice = parseModelChoice(body.model);
   if (!modelChoice) return fail(400, "Unknown model.");
+
+  return {
+    values: { question: trimmedQuestion, files, thinking, deepResearch, appId, modelChoice },
+  };
+};
+
+// userId: the logged-in user; they can only continue their own chats.
+// Returns { error: { status, message } } for a bad request, otherwise
+// { values } with everything needed to ask the AI and save the result.
+const parseQuestionRequest = async (body = {}, userId) => {
+  const fail = (status, message) => ({ error: { status, message } });
+
+  const { error: optionsError, values: options } = parseQuestionOptions(body);
+  if (optionsError) return { error: optionsError };
+  const { question: trimmedQuestion, thinking, deepResearch, appId, modelChoice } = options;
+  let { files } = options;
+
+  // chatId is optional: without it, this question starts a new chat
+  const chatId = parseChatId(body.chatId);
+  if (Number.isNaN(chatId)) return fail(400, "chatId must be a positive number.");
+
+  // projectId (optional): start the new chat inside this project.
+  // Only used when a new chat is created (no chatId).
+  const projectId = parseChatId(body.projectId);
+  if (Number.isNaN(projectId)) return fail(400, "projectId must be a positive number.");
+  if (projectId && !chatId && !(await Project.findById(projectId, userId))) {
+    return fail(404, "Project not found.");
+  }
 
   const existingChat = chatId ? await Chat.findById(chatId, userId) : null;
   if (chatId && !existingChat) return fail(404, "Chat not found.");
@@ -443,6 +458,91 @@ const createConversationStream = async (req, res) => {
       type: "error",
       message: "The AI service is not available right now. Please try again.",
       chatRemoved: !values.existingChat,
+    });
+    res.end();
+  }
+};
+
+// POST /api/chat/guest/stream   (no login)
+// Chat without an account, like ChatGPT when logged out: the answer streams
+// like /conversations/stream, but NOTHING is saved. The browser keeps the
+// chat and sends its earlier messages as "history", so follow-up questions
+// still have context. Body: the same as /conversations/stream (no chatId,
+// projectId or editMessageId) plus history: [{ role, content }].
+const GUEST_HISTORY_MAX_MESSAGES = 40;
+const GUEST_HISTORY_MAX_LENGTH = 50000; // one message (reports can be long)
+
+// Returns { history } (the last HISTORY_LIMIT messages) or { error }
+const parseGuestHistory = (value) => {
+  if (value === undefined) return { history: [] };
+  if (!Array.isArray(value) || value.length > GUEST_HISTORY_MAX_MESSAGES) {
+    return { error: `history must be a list of up to ${GUEST_HISTORY_MAX_MESSAGES} messages.` };
+  }
+  const valid = value.every(
+    (message) =>
+      message &&
+      (message.role === "user" || message.role === "assistant") &&
+      typeof message.content === "string" &&
+      message.content.length <= GUEST_HISTORY_MAX_LENGTH
+  );
+  if (!valid) {
+    return { error: "Each history message needs a role (user or assistant) and its text." };
+  }
+
+  const history = value
+    .slice(-HISTORY_LIMIT)
+    .map(({ role, content }) => ({ role, content }));
+  // Gemini expects the conversation to start with a user message
+  while (history.length > 0 && history[0].role !== "user") history.shift();
+  return { history };
+};
+
+const createGuestStream = async (req, res) => {
+  const body = req.body || {};
+  const { error, values } = parseQuestionOptions(body);
+  if (error) {
+    return res.status(error.status).json({ success: false, message: error.message });
+  }
+  const { history, error: historyError } = parseGuestHistory(body.history);
+  if (historyError) {
+    return res.status(400).json({ success: false, message: historyError });
+  }
+
+  res.status(200).set({
+    "Content-Type": "application/x-ndjson; charset=utf-8",
+    "Cache-Control": "no-cache",
+    "X-Content-Type-Options": "nosniff",
+  });
+  const send = (event) => res.write(`${JSON.stringify(event)}\n`);
+  send({ type: "start" });
+
+  // Stop: the browser closed the request (nothing to save for a guest)
+  const controller = new AbortController();
+  res.on("close", () => {
+    if (!res.writableFinished) controller.abort();
+  });
+
+  try {
+    const answer = await streamAnswer(history, values.question, {
+      files: values.files,
+      thinking: values.thinking,
+      deepResearch: values.deepResearch,
+      app: findApp(values.appId) || null,
+      modelChoice: values.modelChoice,
+      signal: controller.signal,
+      onText: (text) => send({ type: "text", text }),
+    });
+    send({ type: "done", assistantConversation: { role: "assistant", content: answer } });
+    res.end();
+  } catch (aiError) {
+    if (controller.signal.aborted) return;
+    console.error(
+      "Gemini API error:",
+      aiError.response?.data?.error?.message || aiError.message
+    );
+    send({
+      type: "error",
+      message: "The AI service is not available right now. Please try again.",
     });
     res.end();
   }
@@ -849,6 +949,7 @@ const getApps = (req, res) => {
 
 module.exports = {
   createConversationStream,
+  createGuestStream,
   deleteChat,
   getApps,
   getModels,

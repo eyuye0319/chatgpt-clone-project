@@ -1,12 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import App from './App.jsx';
 import AuthPage from './components/AuthPage/AuthPage.jsx';
 import { AUTH_EXPIRED_EVENT, getMe, hasToken, logout } from './api/chatApi';
 
-// Shows the login page or the app, depending on whether someone is logged in.
-// user: undefined while checking a saved login, null when logged out.
+// Shows the app. Logging in is optional, like ChatGPT: guests can chat
+// right away (nothing is saved); the Log in / Sign up window opens over it.
+// user: undefined while checking a saved login, null for a guest.
 export default function Root() {
   const [user, setUser] = useState(() => (hasToken() ? undefined : null));
+  const [authMode, setAuthMode] = useState(null); // null, 'login' or 'signup'
   const [notice, setNotice] = useState('');
 
   // A saved login: ask the backend who it belongs to (and if it still works)
@@ -15,11 +17,12 @@ export default function Root() {
     let cancelled = false;
     getMe()
       .then(me => {
-        if (!cancelled) setUser(me);
+        if (!cancelled) setUser(me); // null: the login ended, chat as a guest
       })
       .catch(() => {
         if (cancelled) return;
         setNotice('Cannot reach the server right now. Please log in again in a minute.');
+        setAuthMode('login');
         setUser(null);
       });
     return () => {
@@ -27,10 +30,12 @@ export default function Root() {
     };
   }, [user]);
 
-  // Any request answered "Please log in" (401): back to the login page
+  // Any request answered "Please log in" (401): back to guest mode, and
+  // the Log in window explains why
   useEffect(() => {
     const handleExpired = () => {
       setNotice('Your login has ended. Please log in again.');
+      setAuthMode('login');
       setUser(null);
     };
     window.addEventListener(AUTH_EXPIRED_EVENT, handleExpired);
@@ -39,27 +44,42 @@ export default function Root() {
 
   const handleLogout = async () => {
     await logout().catch(() => {}); // logged out here even if the server is unreachable
-    setNotice('');
     setUser(null);
   };
+
+  const openAuth = useCallback(mode => {
+    setNotice('');
+    setAuthMode(mode);
+  }, []);
+  const closeAuth = useCallback(() => setAuthMode(null), []);
 
   if (user === undefined) {
     // The free backend can take up to a minute to wake up
     return <div className='appLoading'>Loading…</div>;
   }
 
-  if (!user) {
-    return (
-      <AuthPage
-        notice={notice}
-        onLoggedIn={loggedIn => {
-          setNotice('');
-          setUser(loggedIn);
-        }}
+  return (
+    <>
+      {/* key: a different user (or a guest) gets a fresh app */}
+      <App
+        key={user ? user.id : 'guest'}
+        user={user}
+        onLogout={handleLogout}
+        onOpenAuth={openAuth}
       />
-    );
-  }
-
-  // key: a different user gets a fresh app (no chats of the one before)
-  return <App key={user.id} user={user} onLogout={handleLogout} />;
+      {authMode && (
+        <AuthPage
+          key={authMode}
+          initialMode={authMode}
+          notice={notice}
+          onClose={closeAuth}
+          onLoggedIn={loggedIn => {
+            setAuthMode(null);
+            setNotice('');
+            setUser(loggedIn);
+          }}
+        />
+      )}
+    </>
+  );
 }

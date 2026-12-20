@@ -1,12 +1,19 @@
-import { useState } from 'react';
-import { Eye, EyeOff } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Eye, EyeOff, X } from 'lucide-react';
 import { login, signup } from '../../api/chatApi';
 import styles from './AuthPage.module.css';
 
 // Log in / Sign up, like ChatGPT's: one card that switches between the two.
-// onLoggedIn(user) is called when it worked (the token is already saved).
-export default function AuthPage({ onLoggedIn, notice = '' }) {
-  const [mode, setMode] = useState('login'); // 'login' or 'signup'
+// It opens over the chat (logging in is optional: guests can chat too).
+// onLoggedIn(user) is called when it worked (the token is already saved);
+// onClose closes it (the X button, Escape or a click outside the card).
+export default function AuthPage({
+  onLoggedIn,
+  onClose,
+  initialMode = 'login',
+  notice = '',
+}) {
+  const [mode, setMode] = useState(initialMode); // 'login' or 'signup'
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -15,6 +22,14 @@ export default function AuthPage({ onLoggedIn, notice = '' }) {
   const [isSending, setIsSending] = useState(false);
 
   const isSignup = mode === 'signup';
+
+  useEffect(() => {
+    const handleKey = event => {
+      if (event.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', handleKey);
+    return () => document.removeEventListener('keydown', handleKey);
+  }, [onClose]);
 
   const switchMode = () => {
     setMode(isSignup ? 'login' : 'signup');
@@ -37,8 +52,22 @@ export default function AuthPage({ onLoggedIn, notice = '' }) {
   };
 
   return (
-    <div className={styles.page}>
+    <div
+      className={styles.page}
+      onMouseDown={event => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
       <form className={styles.card} onSubmit={handleSubmit}>
+        <button
+          type='button'
+          className={styles.close}
+          title='Close'
+          aria-label='Close'
+          onClick={onClose}
+        >
+          <X size={18} />
+        </button>
         {/* The app icon (same as public/favicon.svg), in the text color */}
         <svg className={styles.logo} viewBox='0 0 32 32' aria-hidden='true'>
           <polygon
@@ -55,8 +84,8 @@ export default function AuthPage({ onLoggedIn, notice = '' }) {
         <h1 className={styles.title}>{isSignup ? 'Create an account' : 'Welcome back'}</h1>
         <p className={styles.subtitle}>
           {isSignup
-            ? 'Your chats are saved to your account, on every device.'
-            : 'Log in to see your chats.'}
+            ? 'Sign up for free to save your chats and see them on every device.'
+            : 'Log in to see your saved chats.'}
         </p>
 
         {notice && !error && <p className={styles.notice}>{notice}</p>}

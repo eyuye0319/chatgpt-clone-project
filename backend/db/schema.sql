@@ -26,6 +26,19 @@ CREATE TABLE IF NOT EXISTS sessions (
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
+-- "Forgot password?" links: the SHA-256 hash of each emailed token. A link
+-- works once, for 30 minutes (models/passwordResetModel.js).
+CREATE TABLE IF NOT EXISTS password_resets (
+  id         INT AUTO_INCREMENT PRIMARY KEY,
+  user_id    INT NOT NULL,
+  token_hash CHAR(64) NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  expires_at TIMESTAMP NOT NULL,
+  UNIQUE INDEX idx_password_resets_token (token_hash),
+  CONSTRAINT fk_password_resets_user
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
 -- Projects: folders that group chats (sidebar "Projects")
 CREATE TABLE IF NOT EXISTS projects (
   id         INT AUTO_INCREMENT PRIMARY KEY,

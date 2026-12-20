@@ -311,6 +311,33 @@ AS="" check "Guest history with a wrong role" 400 \
 check_body "GET me returns the user" "test-$RUN-a@example.com" \
   "$BASE_URL/api/auth/me"
 
+# ---- Forgot password (the emailed link itself is tested by hand) ----
+
+KNOWN_ANSWER=$(AS="" curl_as -s -m 30 -X POST "$BASE_URL/api/auth/forgot-password" \
+  -H "Content-Type: application/json" -d "{\"email\":\"test-$RUN-a@example.com\"}")
+UNKNOWN_ANSWER=$(AS="" curl_as -s -m 30 -X POST "$BASE_URL/api/auth/forgot-password" \
+  -H "Content-Type: application/json" -d "{\"email\":\"nobody-$RUN@example.com\"}")
+if [ "$KNOWN_ANSWER" = "$UNKNOWN_ANSWER" ] && echo "$KNOWN_ANSWER" | grep -q '"success":true'; then
+  echo "PASS  Forgot password: the same answer with and without an account"
+else
+  echo "FAIL  Forgot password answers differ or failed: $KNOWN_ANSWER / $UNKNOWN_ANSWER"
+  FAILED=1
+fi
+
+AS="" check "Forgot password with an invalid email" 400 \
+  -X POST "$BASE_URL/api/auth/forgot-password" \
+  -H "Content-Type: application/json" -d '{"email":"not-an-email"}'
+
+AS="" check "Reset with a wrong link" 400 \
+  -X POST "$BASE_URL/api/auth/reset-password" \
+  -H "Content-Type: application/json" \
+  -d '{"token":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","password":"new-password-1"}'
+
+AS="" check "Reset with a weak password" 400 \
+  -X POST "$BASE_URL/api/auth/reset-password" \
+  -H "Content-Type: application/json" \
+  -d '{"token":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","password":"short"}'
+
 check_body "The password hash is never sent" '"user":{"id":[0-9]*,"name":"Test a","email":"[^"]*"}' \
   "$BASE_URL/api/auth/me"
 

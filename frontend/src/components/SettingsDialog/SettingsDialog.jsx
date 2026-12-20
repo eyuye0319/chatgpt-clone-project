@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArchiveRestore, LogIn, LogOut, MessageSquare, Trash2 } from 'lucide-react';
 import Modal from '../Modal/Modal';
 import ConfirmDialog from '../ConfirmDialog/ConfirmDialog';
+import AccountActions from './AccountActions';
 import { getArchivedChats } from '../../api/chatApi';
 import { THEMES } from '../../theme';
 import styles from './SettingsDialog.module.css';
@@ -19,6 +20,7 @@ export default function SettingsDialog({
   onDeleteChat, // (chatId)
   user, // the logged-in user { name, email }; null = guest (no account, no archive)
   onLogout,
+  onAccountDeleted, // after Delete account
   onOpenAuth, // ('login' or 'signup') for a guest
   onClose,
 }) {
@@ -50,16 +52,19 @@ export default function SettingsDialog({
       <section className={styles.section}>
         <h3 className={styles.heading}>Account</h3>
         {user ? (
-          <div className={styles.account}>
-            <div className={styles.accountText}>
-              <span className={styles.accountName}>{user.name}</span>
-              <span className={styles.accountEmail}>{user.email}</span>
+          <>
+            <div className={styles.account}>
+              <div className={styles.accountText}>
+                <span className={styles.accountName}>{user.name}</span>
+                <span className={styles.accountEmail}>{user.email}</span>
+              </div>
+              <button type='button' className={styles.logoutBtn} onClick={onLogout}>
+                <LogOut size={16} />
+                Log out
+              </button>
             </div>
-            <button type='button' className={styles.logoutBtn} onClick={onLogout}>
-              <LogOut size={16} />
-              Log out
-            </button>
-          </div>
+            <AccountActions onAccountDeleted={onAccountDeleted} />
+          </>
         ) : (
           <div className={styles.account}>
             <div className={styles.accountText}>

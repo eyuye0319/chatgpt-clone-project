@@ -137,6 +137,40 @@ export const logout = async () => {
   }
 };
 
+// Settings → Change password. A wrong current password is a 401 too, so
+// these two use axios directly: that 401 must not end the login.
+export const changePassword = async (currentPassword, newPassword) => {
+  try {
+    await axios.post(
+      `${API_BASE_URL}/auth/change-password`,
+      { currentPassword, newPassword },
+      { headers: authHeaders() },
+    );
+  } catch (error) {
+    throw authError(error, 'Could not change the password. Please try again.');
+  }
+};
+
+// Settings → Delete account: the account and all its chats are deleted
+export const deleteAccount = async password => {
+  try {
+    await axios.delete(`${API_BASE_URL}/auth/account`, {
+      headers: authHeaders(),
+      data: { password },
+    });
+    localStorage.removeItem(TOKEN_KEY);
+  } catch (error) {
+    throw authError(error, 'Could not delete the account. Please try again.');
+  }
+};
+
+// POST /api/chat/chats/import: save the chat made as a guest (after
+// logging in). messages: [{ role, content }]. Returns the new chat.
+export const importGuestChat = async (messages, appId = null) => {
+  const response = await api.post(`${API_BASE_URL}/chat/chats/import`, { messages, appId });
+  return response.data.data.chat;
+};
+
 export const getChats = async () => {
   const response = await api.get(`${API_BASE_URL}/chat/chats`);
   return response.data.data.chats;

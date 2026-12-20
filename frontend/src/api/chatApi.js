@@ -105,7 +105,9 @@ export const getMe = async () => {
 // POST /api/auth/logout → the token stops working; forget it here too
 export const logout = async () => {
   try {
-    await axios.post(`${API_BASE_URL}/auth/logout`, null, { headers: authHeaders() });
+    await axios.post(`${API_BASE_URL}/auth/logout`, null, {
+      headers: authHeaders(),
+    });
   } finally {
     localStorage.removeItem(TOKEN_KEY);
   }
@@ -232,6 +234,84 @@ export const getImages = async () => {
   return response.data.data.images;
 };
 
+// Reads a streamed answer (NDJSON: one JSON event per line; a piece of the
+// response may end in the middle of a line). Calls onStart(event) and
+// onText(text); returns the "done" event, or throws for an "error" event.
+const readAnswerStream = async (response, { onStart, onText }) => {
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let result = null;
+
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+
+    let lineEnd;
+    while ((lineEnd = buffer.indexOf('\n')) !== -1) {
+      const line = buffer.slice(0, lineEnd).trim();
+      buffer = buffer.slice(lineEnd + 1);
+      if (!line) continue;
+
+      const event = JSON.parse(line);
+      if (event.type === 'start') onStart?.(event);
+      else if (event.type === 'text') onText?.(event.text);
+      else if (event.type === 'done') result = event;
+      else if (event.type === 'error') {
+        const error = new Error(event.message);
+        error.userMessage = event.message;
+        error.chatRemoved = event.chatRemoved; // a new chat was undone
+        throw error;
+      }
+    }
+  }
+
+  if (!result) throw new Error('The answer stopped unexpectedly.');
+  return result;
+};
+
+// POST /api/chat/guest/stream: chat without an account. Nothing is saved:
+// the earlier messages of the chat are sent as history for context.
+// history: [{ role, content }]; options: attachments, thinking, deepResearch,
+// appId, model. Returns { assistantConversation: { role, content } }.
+export const streamGuestQuestion = async (
+  question,
+  history,
+  {
+    attachments = [],
+    thinking = false,
+    deepResearch = false,
+    appId = null,
+    model = 'flash',
+  } = {},
+  { onText, signal } = {},
+) => {
+  const response = await fetch(`${API_BASE_URL}/chat/guest/stream`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      question,
+      history,
+      attachments,
+      thinking,
+      deepResearch,
+      appId,
+      model,
+    }),
+    signal,
+  });
+
+  // A bad request, or the hourly limit for guests (429)
+  if (!response.ok) {
+    const error = new Error(`HTTP ${response.status}`);
+    error.userMessage = (await response.json().catch(() => null))?.message;
+    throw error;
+  }
+
+  return readAnswerStream(response, { onText });
+};
+
 // POST /api/chat/conversations/stream: the same request as sendQuestion, but
 // the answer arrives in pieces while the AI writes it (word by word).
 // axios cannot read a response while it is still arriving, so this uses fetch.
@@ -280,39 +360,7 @@ export const streamQuestion = async (
     throw error;
   }
 
-  // The answer is NDJSON: one JSON event per line, and a piece of the
-  // response may end in the middle of a line
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = '';
-  let result = null;
-
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-
-    let lineEnd;
-    while ((lineEnd = buffer.indexOf('\n')) !== -1) {
-      const line = buffer.slice(0, lineEnd).trim();
-      buffer = buffer.slice(lineEnd + 1);
-      if (!line) continue;
-
-      const event = JSON.parse(line);
-      if (event.type === 'start') onStart?.(event);
-      else if (event.type === 'text') onText?.(event.text);
-      else if (event.type === 'done') result = event;
-      else if (event.type === 'error') {
-        const error = new Error(event.message);
-        error.userMessage = event.message;
-        error.chatRemoved = event.chatRemoved; // a new chat was undone
-        throw error;
-      }
-    }
-  }
-
-  if (!result) throw new Error('The answer stopped unexpectedly.');
-  return result;
+  return readAnswerStream(response, { onStart, onText });
 };
 
 // POST /api/chat/chats/5/regenerate → a new version of the chat's last answer.

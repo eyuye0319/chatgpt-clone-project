@@ -5,7 +5,8 @@ import { initials } from '../../utils/initials';
 
 // Top bar: the model picker (like ChatGPT's "ChatGPT ˅" menu) and,
 // when the sidebar is hidden, buttons to open it and to start a new chat.
-// On the right: Share (when a chat is open) and the avatar, which opens Settings.
+// On the right: Share (when a chat is open) and the avatar, which opens Settings,
+// or for a guest: Log in and Sign up for free.
 export default function ChatHeader({
   models, // [{ id, name, description, model }] from the backend; null while loading
   modelId,
@@ -15,7 +16,8 @@ export default function ChatHeader({
   onNewChat,
   onShare, // only passed while a saved chat is open
   onOpenSettings, // only passed while the sidebar (with the profile row) is closed
-  user, // the logged-in user: their initials in the avatar
+  user, // the logged-in user: their initials in the avatar; null = guest
+  onOpenAuth, // ('login' or 'signup') open the Log in / Sign up window
 }) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const pickerRef = useRef(null);
@@ -111,7 +113,25 @@ export default function ChatHeader({
             <span>Share</span>
           </button>
         )}
-        {onOpenSettings && (
+        {!user && (
+          <>
+            <button
+              type='button'
+              className={styles.loginBtn}
+              onClick={() => onOpenAuth('login')}
+            >
+              Log in
+            </button>
+            <button
+              type='button'
+              className={`${styles.shareBtn} ${styles.signupBtn}`}
+              onClick={() => onOpenAuth('signup')}
+            >
+              Sign up for free
+            </button>
+          </>
+        )}
+        {user && onOpenSettings && (
           <button
             type='button'
             className={styles.avatar}

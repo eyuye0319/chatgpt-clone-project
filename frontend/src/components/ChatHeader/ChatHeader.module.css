@@ -165,3 +165,27 @@
     padding: 10px 8px;
   }
 }
+
+/* A guest: Log in (filled) and Sign up for free (outlined), like ChatGPT */
+.loginBtn {
+  padding: 6px 14px;
+  background-color: var(--text-primary);
+  border: 1px solid var(--text-primary);
+  border-radius: 999px;
+  color: var(--bg-main);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.loginBtn:hover {
+  opacity: 0.85;
+}
+
+/* On a phone only Log in fits next to the model picker */
+@media (max-width: 480px) {
+  .signupBtn {
+    display: none;
+  }
+}

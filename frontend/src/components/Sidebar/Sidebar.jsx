@@ -8,6 +8,7 @@ import {
   FolderClosed,
   FolderPlus,
   PanelLeftClose,
+  Settings,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import ChatItem from '../ChatItem/ChatItem';
@@ -41,8 +42,11 @@ export default function Sidebar({
   onRenameProject,
   onDeleteProject,
   isBusy,
-  user, // the logged-in user { name, email }, shown in the profile row
+  user, // the logged-in user { name, email }, shown in the profile row; null = guest
+  onOpenAuth, // ('login' or 'signup') open the Log in / Sign up window
 }) {
+  // A guest has no saved chats: no Search, Images, Projects or Recents
+  const isGuest = !user;
   const isChatView = activeView === 'chat';
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [chatToDelete, setChatToDelete] = useState(null); // asks "Delete chat?"
@@ -62,12 +66,12 @@ export default function Sidebar({
     const handleKeyDown = e => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        if (!isBusy) setIsSearchOpen(true);
+        if (!isBusy && !isGuest) setIsSearchOpen(true);
       }
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [isBusy]);
+  }, [isBusy, isGuest]);
 
   return (
     <aside className={`${styles.sidebar} ${isBusy ? styles.busy : ''}`}>
@@ -75,14 +79,16 @@ export default function Sidebar({
       <div className={styles.header}>
         <span className={styles.brand}>ChatGPT Clone</span>
         <div className={styles.headerButtons}>
-          <button
-            type='button'
-            className={styles.iconBtn}
-            title='Search chats (Ctrl+K)'
-            onClick={openSearch}
-          >
-            <Search size={18} />
-          </button>
+          {!isGuest && (
+            <button
+              type='button'
+              className={styles.iconBtn}
+              title='Search chats (Ctrl+K)'
+              onClick={openSearch}
+            >
+              <Search size={18} />
+            </button>
+          )}
           <button
             type='button'
             className={styles.iconBtn}
@@ -108,18 +114,20 @@ export default function Sidebar({
             <SquarePen size={16} />
             <span>New chat</span>
           </a>
-          <a
-            href='#'
-            className={`${styles.item} ${activeView === 'images' ? styles.active : ''}`}
-            title='All images attached in your chats'
-            onClick={e => {
-              e.preventDefault();
-              onOpenImages();
-            }}
-          >
-            <ImageIcon size={16} />
-            <span>Images</span>
-          </a>
+          {!isGuest && (
+            <a
+              href='#'
+              className={`${styles.item} ${activeView === 'images' ? styles.active : ''}`}
+              title='All images attached in your chats'
+              onClick={e => {
+                e.preventDefault();
+                onOpenImages();
+              }}
+            >
+              <ImageIcon size={16} />
+              <span>Images</span>
+            </a>
+          )}
           <a
             href='#'
             className={styles.item}
@@ -159,33 +167,35 @@ export default function Sidebar({
           </a>
         </nav>
 
-        <div className={styles.recents}>
-          <p className={styles.recentsTitle}>Projects</p>
-          <a
-            href='#'
-            className={`${styles.item} ${styles.sectionItem}`}
-            onClick={e => {
-              e.preventDefault();
-              if (!isBusy) setIsNewProjectOpen(true);
-            }}
-          >
-            <FolderPlus size={16} />
-            <span>New project</span>
-          </a>
-          {projects.map(project => (
-            <ChatItem
-              key={project.id}
-              // ChatItem shows "title", so the project name is passed as title
-              chat={{ id: project.id, title: project.name }}
-              icon={<FolderClosed size={16} className={styles.folderIcon} />}
-              isActive={activeView === 'project' && project.id === activeProjectId}
-              isBusy={isBusy}
-              onSelect={onOpenProject}
-              onRename={onRenameProject}
-              onDelete={() => setProjectToDelete(project)}
-            />
-          ))}
-        </div>
+        {!isGuest && (
+          <div className={styles.recents}>
+            <p className={styles.recentsTitle}>Projects</p>
+            <a
+              href='#'
+              className={`${styles.item} ${styles.sectionItem}`}
+              onClick={e => {
+                e.preventDefault();
+                if (!isBusy) setIsNewProjectOpen(true);
+              }}
+            >
+              <FolderPlus size={16} />
+              <span>New project</span>
+            </a>
+            {projects.map(project => (
+              <ChatItem
+                key={project.id}
+                // ChatItem shows "title", so the project name is passed as title
+                chat={{ id: project.id, title: project.name }}
+                icon={<FolderClosed size={16} className={styles.folderIcon} />}
+                isActive={activeView === 'project' && project.id === activeProjectId}
+                isBusy={isBusy}
+                onSelect={onOpenProject}
+                onRename={onRenameProject}
+                onDelete={() => setProjectToDelete(project)}
+              />
+            ))}
+          </div>
+        )}
 
         {recentChats.length > 0 && (
           <div className={styles.recents}>
@@ -211,18 +221,53 @@ export default function Sidebar({
 
       {/* Bottom: the profile row, like ChatGPT: the logged-in user. It opens
           Settings (theme, archived chats, log out). */}
-      <button
-        type='button'
-        className={styles.profile}
-        title='Settings'
-        onClick={onOpenSettings}
-      >
-        <span className={styles.avatar}>{initials(user?.name)}</span>
-        <span className={styles.profileText}>
-          <span className={styles.profileName}>{user?.name}</span>
-          <span className={styles.profilePlan}>{user?.email}</span>
-        </span>
-      </button>
+      {isGuest ? (
+        // A guest: what logging in gives, like ChatGPT's box
+        <div className={styles.guestBox}>
+          <p className={styles.guestTitle}>Save your chat history</p>
+          <p className={styles.guestText}>
+            Log in to save your chats, see them on every device and use projects.
+          </p>
+          <div className={styles.guestButtons}>
+            <button
+              type='button'
+              className={styles.guestPrimary}
+              onClick={() => onOpenAuth('signup')}
+            >
+              Sign up for free
+            </button>
+            <button
+              type='button'
+              className={styles.guestSecondary}
+              onClick={() => onOpenAuth('login')}
+            >
+              Log in
+            </button>
+            <button
+              type='button'
+              className={styles.iconBtn}
+              title='Settings'
+              aria-label='Settings'
+              onClick={onOpenSettings}
+            >
+              <Settings size={18} />
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button
+          type='button'
+          className={styles.profile}
+          title='Settings'
+          onClick={onOpenSettings}
+        >
+          <span className={styles.avatar}>{initials(user?.name)}</span>
+          <span className={styles.profileText}>
+            <span className={styles.profileName}>{user?.name}</span>
+            <span className={styles.profilePlan}>{user?.email}</span>
+          </span>
+        </button>
+      )}
 
       {isSearchOpen && (
         <SearchChats

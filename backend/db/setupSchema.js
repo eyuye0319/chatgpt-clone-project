@@ -26,7 +26,7 @@ const INDEXES = [
 const schemaStatements = () =>
   fs
     .readFileSync(path.join(__dirname, "schema.sql"), "utf8")
-    .split("\n")
+    .split(/\r?\n/) // Windows (\r\n) or Linux (\n) line endings
     .map((line) => line.replace(/--.*$/, ""))
     .filter((line) => !/^\s*(CREATE DATABASE|USE)\b/i.test(line))
     .join("\n")

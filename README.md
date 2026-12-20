@@ -38,7 +38,8 @@ The backend runs on Render's free plan, which sleeps after 15 minutes without vi
 
 ## Features
 
-- **Accounts:** sign up and log in with email and password, like ChatGPT. Each user only sees their own chats, projects and images, on any device and browser. Passwords are stored only as scrypt hashes, login tokens only as SHA-256 hashes, and repeated wrong passwords are blocked for 15 minutes. **Settings → Log out** ends the login. Shared links still work for anyone, and each file has its own secret key in its address ([details](docs/API.md#accounts-and-logging-in)).
+- **No login needed to chat:** like ChatGPT, the app opens straight on the chat. Guests can ask anything (also with files, Think, Deep research, Apps and Codex), but nothing is saved; **Log in** / **Sign up for free** (top right, or the box at the bottom of the sidebar) open the login window over the chat. Guests are limited to 20 questions per hour per IP.
+- **Accounts:** sign up and log in with email and password, like ChatGPT, to save your chats. Each user only sees their own chats, projects and images, on any device and browser. Passwords are stored only as scrypt hashes, login tokens only as SHA-256 hashes, and repeated wrong passwords are blocked for 15 minutes. **Settings → Log out** ends the login. Shared links still work for anyone, and each file has its own secret key in its address ([details](docs/API.md#accounts-and-logging-in)).
 - **Works on phones:** on a small screen the sidebar opens over the chat (tap outside to close), and wide tables and code scroll sideways.
 - Ask programming, software engineering, computer science and IT questions; answers are rendered as Markdown with syntax-highlighted code.
 - Off-topic questions get a polite rejection.
@@ -128,6 +129,7 @@ chatgpt-clone/
 | POST   | `/api/auth/signup`         | Create an account: `{ "name", "email", "password" }` → `{ user, token }` |
 | POST   | `/api/auth/login`          | Log in: `{ "email", "password" }` → `{ user, token }` |
 | GET    | `/api/auth/me`             | The logged-in user                         |
+| POST   | `/api/chat/guest/stream`   | Ask without logging in (nothing is saved): `{ "question", "history": [{ "role", "content" }] }` |
 | POST   | `/api/auth/logout`         | End the login (the token stops working)    |
 | GET    | `/api/chat/chats?search=docker` | List chats, most recent first (`search` is optional; `?archived=true` lists archived chats) |
 | PATCH  | `/api/chat/chats/:id`      | Rename, move and/or archive a chat: `{ "title": "...", "projectId": 3, "archived": true }` |

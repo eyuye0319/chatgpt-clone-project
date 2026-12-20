@@ -182,3 +182,63 @@
   flex-shrink: 0;
   color: var(--text-secondary);
 }
+
+/* Bottom for a guest: why to log in, with Sign up / Log in */
+.guestBox {
+  flex-shrink: 0;
+  margin: 0 8px 8px;
+  padding: 12px 10px 4px;
+  border-top: 1px solid var(--border-color);
+}
+
+.guestTitle {
+  margin: 0 0 4px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.guestText {
+  margin: 0 0 10px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+.guestButtons {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.guestPrimary,
+.guestSecondary {
+  flex: 1;
+  padding: 7px 10px;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.guestPrimary {
+  background-color: var(--text-primary);
+  border: 1px solid var(--text-primary);
+  color: var(--bg-main);
+}
+
+.guestPrimary:hover {
+  opacity: 0.85;
+}
+
+.guestSecondary {
+  background: none;
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+}
+
+.guestSecondary:hover {
+  background-color: var(--bg-hover);
+}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArchiveRestore, LogOut, MessageSquare, Trash2 } from 'lucide-react';
+import { ArchiveRestore, LogIn, LogOut, MessageSquare, Trash2 } from 'lucide-react';
 import Modal from '../Modal/Modal';
 import ConfirmDialog from '../ConfirmDialog/ConfirmDialog';
 import { getArchivedChats } from '../../api/chatApi';
@@ -17,8 +17,9 @@ export default function SettingsDialog({
   onOpenChat, // (chatId) open an archived chat
   onUnarchive, // (chatId) back to Recents
   onDeleteChat, // (chatId)
-  user, // the logged-in user { name, email }
+  user, // the logged-in user { name, email }; null = guest (no account, no archive)
   onLogout,
+  onOpenAuth, // ('login' or 'signup') for a guest
   onClose,
 }) {
   const [archived, setArchived] = useState(null); // null while loading
@@ -26,6 +27,7 @@ export default function SettingsDialog({
   const [chatToDelete, setChatToDelete] = useState(null);
 
   useEffect(() => {
+    if (!user) return; // a guest has no saved chats
     let cancelled = false;
     getArchivedChats()
       .then(chats => {
@@ -38,7 +40,7 @@ export default function SettingsDialog({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [user]);
 
   const removeFromList = chatId =>
     setArchived(prev => prev.filter(chat => chat.id !== chatId));
@@ -47,16 +49,35 @@ export default function SettingsDialog({
     <Modal title='Settings' onClose={onClose} wide>
       <section className={styles.section}>
         <h3 className={styles.heading}>Account</h3>
-        <div className={styles.account}>
-          <div className={styles.accountText}>
-            <span className={styles.accountName}>{user?.name}</span>
-            <span className={styles.accountEmail}>{user?.email}</span>
+        {user ? (
+          <div className={styles.account}>
+            <div className={styles.accountText}>
+              <span className={styles.accountName}>{user.name}</span>
+              <span className={styles.accountEmail}>{user.email}</span>
+            </div>
+            <button type='button' className={styles.logoutBtn} onClick={onLogout}>
+              <LogOut size={16} />
+              Log out
+            </button>
           </div>
-          <button type='button' className={styles.logoutBtn} onClick={onLogout}>
-            <LogOut size={16} />
-            Log out
-          </button>
-        </div>
+        ) : (
+          <div className={styles.account}>
+            <div className={styles.accountText}>
+              <span className={styles.accountName}>You are not logged in</span>
+              <span className={styles.accountEmail}>
+                Your chats are not saved. Log in to keep them.
+              </span>
+            </div>
+            <button
+              type='button'
+              className={styles.logoutBtn}
+              onClick={() => onOpenAuth('login')}
+            >
+              <LogIn size={16} />
+              Log in
+            </button>
+          </div>
+        )}
       </section>
 
       <section className={styles.section}>
@@ -77,52 +98,54 @@ export default function SettingsDialog({
         </div>
       </section>
 
-      <section className={styles.section}>
-        <h3 className={styles.heading}>Archived chats</h3>
-        {error && <p className={styles.empty}>{error}</p>}
-        {!error && archived === null && <p className={styles.empty}>Loading…</p>}
-        {archived?.length === 0 && (
-          <p className={styles.empty}>
-            No archived chats. Use “Archive” in a chat’s “...” menu to hide it from
-            Recents.
-          </p>
-        )}
-        {archived?.length > 0 && (
-          <ul className={styles.list}>
-            {archived.map(chat => (
-              <li key={chat.id} className={styles.row}>
-                <button
-                  type='button'
-                  className={styles.chatLink}
-                  title={chat.title}
-                  onClick={() => onOpenChat(chat.id)}
-                >
-                  <MessageSquare size={16} />
-                  <span className={styles.chatTitle}>{chat.title}</span>
-                </button>
-                <button
-                  type='button'
-                  className={styles.iconBtn}
-                  title='Unarchive'
-                  onClick={async () => {
-                    if (await onUnarchive(chat.id)) removeFromList(chat.id);
-                  }}
-                >
-                  <ArchiveRestore size={16} />
-                </button>
-                <button
-                  type='button'
-                  className={`${styles.iconBtn} ${styles.danger}`}
-                  title='Delete'
-                  onClick={() => setChatToDelete(chat)}
-                >
-                  <Trash2 size={16} />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      {user && (
+        <section className={styles.section}>
+          <h3 className={styles.heading}>Archived chats</h3>
+          {error && <p className={styles.empty}>{error}</p>}
+          {!error && archived === null && <p className={styles.empty}>Loading…</p>}
+          {archived?.length === 0 && (
+            <p className={styles.empty}>
+              No archived chats. Use “Archive” in a chat’s “...” menu to hide it from
+              Recents.
+            </p>
+          )}
+          {archived?.length > 0 && (
+            <ul className={styles.list}>
+              {archived.map(chat => (
+                <li key={chat.id} className={styles.row}>
+                  <button
+                    type='button'
+                    className={styles.chatLink}
+                    title={chat.title}
+                    onClick={() => onOpenChat(chat.id)}
+                  >
+                    <MessageSquare size={16} />
+                    <span className={styles.chatTitle}>{chat.title}</span>
+                  </button>
+                  <button
+                    type='button'
+                    className={styles.iconBtn}
+                    title='Unarchive'
+                    onClick={async () => {
+                      if (await onUnarchive(chat.id)) removeFromList(chat.id);
+                    }}
+                  >
+                    <ArchiveRestore size={16} />
+                  </button>
+                  <button
+                    type='button'
+                    className={`${styles.iconBtn} ${styles.danger}`}
+                    title='Delete'
+                    onClick={() => setChatToDelete(chat)}
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
       {chatToDelete && (
         <ConfirmDialog

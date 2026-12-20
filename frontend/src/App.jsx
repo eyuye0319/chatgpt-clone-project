@@ -14,6 +14,7 @@ import {
   renameChat,
   renameProject,
   setChatArchived,
+  streamGuestQuestion,
   streamQuestion,
 } from './api/chatApi';
 import Sidebar from './components/Sidebar/Sidebar';
@@ -36,8 +37,15 @@ const STOPPED_NOTE = '*Stopped before an answer was written.*';
 const SMALL_SCREEN = '(max-width: 768px)';
 const isSmallScreen = () => window.matchMedia(SMALL_SCREEN).matches;
 
-// user: the logged-in user { id, name, email }; onLogout: log out (Root.jsx)
-function App({ user, onLogout }) {
+// Earlier messages a guest chat sends along with each question (the backend
+// keeps the last ones; nothing is saved for guests)
+const GUEST_HISTORY_LIMIT = 40;
+
+// user: the logged-in user { id, name, email }, or null for a guest
+// (can chat, nothing is saved). onLogout: log out; onOpenAuth('login' or
+// 'signup'): open the Log in / Sign up window (Root.jsx).
+function App({ user, onLogout, onOpenAuth }) {
+  const isGuest = !user;
   const [chats, setChats] = useState([]); // list shown in the sidebar
   const [activeChatId, setActiveChatId] = useState(null); // null = new chat
   const [conversations, setConversations] = useState([]);
@@ -87,6 +95,7 @@ function App({ user, onLogout }) {
 
   // When the page opens: load the chat list and open the most recent chat
   useEffect(() => {
+    if (isGuest) return; // a guest has no saved chats
     let cancelled = false; // React StrictMode runs effects twice in development
 
     getChats()
@@ -109,10 +118,11 @@ function App({ user, onLogout }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [isGuest]);
 
   // Projects are loaded separately: if this fails, chats still work
   useEffect(() => {
+    if (isGuest) return;
     let cancelled = false;
 
     getProjects()
@@ -124,7 +134,7 @@ function App({ user, onLogout }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [isGuest]);
 
   useEffect(() => {
     // Only the computer's choice is remembered; on a phone it always starts closed
@@ -411,6 +421,14 @@ function App({ user, onLogout }) {
       editMessageId = null,
     } = {},
   ) => {
+    if (isGuest) {
+      handleGuestMessage(question, {
+        attachments,
+        thinking,
+        appId: requestedAppId,
+      });
+      return;
+    }
     // An app only applies when a new chat starts; an existing chat keeps its own
     const appId = activeChatId ? null : requestedAppId || activeAppId;
     setActiveAppId(null);
@@ -492,7 +510,12 @@ function App({ user, onLogout }) {
             setConversations(prev => [
               ...prev.filter(msg => msg.id !== tempUserMessage.id),
               userConversation,
-              { id: streamingId, role: 'assistant', content: '', isStreaming: true },
+              {
+                id: streamingId,
+                role: 'assistant',
+                content: '',
+                isStreaming: true,
+              },
             ]);
             // The saved files are loaded from the server: free the local previews
             attachments.forEach(file => URL.revokeObjectURL(file.previewUrl));
@@ -583,6 +606,110 @@ function App({ user, onLogout }) {
       stopRef.current = null;
       setIsLoading(false);
       refreshChats(); // e.g. the chat moved to the top of Recents
+    }
+  };
+
+  // A guest's question: answered like any other, but nothing is saved.
+  // The chat so far is sent along so the AI knows what was said before.
+  const handleGuestMessage = async (
+    question,
+    { attachments = [], thinking = false, appId: requestedAppId = null } = {},
+  ) => {
+    // The app chosen for this chat stays for its later questions
+    const appId = requestedAppId || activeAppId;
+    const research = deepResearch;
+    setDeepResearch(false);
+    setView('chat');
+    setLoadingText(research ? 'Researching... a report can take a minute.' : '');
+
+    const history = conversations
+      .filter(msg => !msg.isError && !msg.isStreaming && msg.content)
+      .slice(-GUEST_HISTORY_LIMIT)
+      .map(({ role, content }) => ({ role, content }));
+
+    const now = Date.now();
+    const userMessage = {
+      id: `guest-${now}`,
+      role: 'user',
+      content: question,
+      isTemp: true, // no Edit button: guest messages are not saved
+      attachments: attachments.map((file, index) => ({
+        id: `guest-${now}-${index}`,
+        name: file.name,
+        mimeType: file.mimeType,
+        previewUrl: file.previewUrl, // kept: there is no saved copy to show
+      })),
+    };
+    const streamingId = `streaming-${now}`;
+    setConversations(prev => [
+      ...prev,
+      userMessage,
+      { id: streamingId, role: 'assistant', content: '', isStreaming: true },
+    ]);
+    setIsLoading(true);
+    const controller = new AbortController();
+    stopRef.current = controller;
+
+    try {
+      const { assistantConversation } = await streamGuestQuestion(
+        question,
+        history,
+        {
+          attachments: attachments.map(({ name, mimeType, data }) => ({
+            name,
+            mimeType,
+            data,
+          })),
+          thinking,
+          deepResearch: research,
+          appId,
+          model: modelId,
+        },
+        {
+          signal: controller.signal,
+          onText: text => {
+            setConversations(prev =>
+              prev.map(msg =>
+                msg.id === streamingId ? { ...msg, content: msg.content + text } : msg,
+              ),
+            );
+          },
+        },
+      );
+      setConversations(prev =>
+        prev.map(msg =>
+          msg.id === streamingId ? { id: streamingId, ...assistantConversation } : msg,
+        ),
+      );
+    } catch (error) {
+      if (controller.signal.aborted) {
+        // Stopped: keep what was written
+        setConversations(prev =>
+          prev.map(msg =>
+            msg.id === streamingId
+              ? {
+                  ...msg,
+                  isStreaming: false,
+                  content: msg.content.trim() || STOPPED_NOTE,
+                }
+              : msg,
+          ),
+        );
+        return;
+      }
+      console.error('Error posting conversation:', error);
+      setConversations(prev => [
+        ...prev.filter(msg => msg.id !== streamingId),
+        {
+          id: `error-${Date.now()}`,
+          role: 'assistant',
+          content: error.userMessage || 'There was an error generating a response.',
+          isError: true,
+        },
+      ]);
+    } finally {
+      stopRef.current = null;
+      setIsLoading(false);
     }
   };
 
@@ -695,6 +822,7 @@ function App({ user, onLogout }) {
           onCloseSidebar={() => setIsSidebarOpen(false)}
           onOpenSettings={() => setIsSettingsOpen(true)}
           user={user}
+          onOpenAuth={onOpenAuth}
           isBusy={isLoading}
         />
       )}
@@ -713,6 +841,7 @@ function App({ user, onLogout }) {
           // the avatar is in the sidebar's profile row; here only when it is closed
           onOpenSettings={isSidebarOpen ? undefined : () => setIsSettingsOpen(true)}
           user={user}
+          onOpenAuth={onOpenAuth}
         />
 
         {view === 'apps' ? (
@@ -793,6 +922,10 @@ function App({ user, onLogout }) {
           onDeleteChat={handleDeleteChat}
           user={user}
           onLogout={onLogout}
+          onOpenAuth={mode => {
+            setIsSettingsOpen(false);
+            onOpenAuth(mode);
+          }}
           onClose={() => setIsSettingsOpen(false)}
         />
       )}

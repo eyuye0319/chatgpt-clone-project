@@ -20,6 +20,18 @@ The backend runs on Render's free plan, which sleeps after 15 minutes without vi
 
 ![A chat with a JavaScript debounce function and its explanation, in the dark theme](docs/screenshots/chat.png)
 
+**No login needed:** anyone can ask right away. Log in and Sign up for free are at the top right.
+
+![A guest chat comparing let, const and var in a table, with Log in and Sign up for free buttons at the top right](docs/screenshots/guest.png)
+
+**Sign up** to save chats. The chat you had as a guest is saved into the new account.
+
+![The Create an account window over the chat, with the note "Your current chat will be saved to your account."](docs/screenshots/sign-up.png)
+
+**Settings:** log out, change the password, delete the account, theme and archived chats.
+
+![The Settings window with the account, Change password form, Delete account, theme and archived chats](docs/screenshots/settings.png)
+
 **New chat:** the greeting and input box in the middle, like ChatGPT.
 
 ![A new chat with "What's on your mind today?" and the input box in the middle](docs/screenshots/new-chat.png)

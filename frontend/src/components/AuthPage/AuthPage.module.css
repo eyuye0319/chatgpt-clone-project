@@ -202,3 +202,11 @@
 .forgotLink:hover {
   text-decoration: underline;
 }
+
+/* Shown when a guest chat will be saved into the account */
+.guestNote {
+  margin: -8px 0 0;
+  text-align: center;
+  font-size: 13px;
+  color: #10a37f;
+}

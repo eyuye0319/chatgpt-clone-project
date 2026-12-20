@@ -58,6 +58,9 @@ export default function Root() {
     setUser(null);
   };
 
+  // Settings → Delete account: the account is gone, back to guest mode
+  const handleAccountDeleted = () => setUser(null);
+
   const openAuth = useCallback(mode => {
     setNotice('');
     setAuthMode(mode);
@@ -76,6 +79,7 @@ export default function Root() {
         key={user ? user.id : 'guest'}
         user={user}
         onLogout={handleLogout}
+        onAccountDeleted={handleAccountDeleted}
         onOpenAuth={openAuth}
       />
       {authMode && (

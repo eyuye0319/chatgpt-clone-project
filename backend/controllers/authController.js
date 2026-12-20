@@ -134,6 +134,39 @@ const logout = async (req, res) => {
   res.status(200).json({ success: true, message: "Logged out." });
 };
 
+// ---- Settings → Account (logged in) ----
+
+// POST /api/auth/change-password   body: { "currentPassword", "newPassword" }
+// Every other login of the account ends; this one stays.
+const changePassword = async (req, res) => {
+  const body = req.body || {};
+  const badPassword = passwordError(body.newPassword);
+  if (badPassword) return fail(res, 400, badPassword);
+
+  const user = await User.findByIdWithHash(req.userId);
+  const current = typeof body.currentPassword === "string" ? body.currentPassword : "";
+  if (!user || current.length > MAX_PASSWORD_LENGTH || !(await verifyPassword(current, user.password_hash))) {
+    return fail(res, 401, "Your current password is incorrect.");
+  }
+
+  await User.updatePassword(user.id, await hashPassword(body.newPassword));
+  await Session.removeOthers(user.id, req.token);
+  res.status(200).json({ success: true, message: "Password changed." });
+};
+
+// DELETE /api/auth/account   body: { "password" }
+// Deletes the account with all its chats, files and projects. Cannot be undone.
+const deleteAccount = async (req, res) => {
+  const password = typeof (req.body || {}).password === "string" ? req.body.password : "";
+  const user = await User.findByIdWithHash(req.userId);
+  if (!user || password.length > MAX_PASSWORD_LENGTH || !(await verifyPassword(password, user.password_hash))) {
+    return fail(res, 401, "Your password is incorrect.");
+  }
+
+  await User.removeWithData(user.id);
+  res.status(200).json({ success: true, message: "Your account has been deleted." });
+};
+
 // ---- "Forgot password?" ----
 
 // The React app's address, for the link in the email. Never taken from the
@@ -212,4 +245,13 @@ const resetPassword = async (req, res) => {
   await sendLogin(req, res, 200, user);
 };
 
-module.exports = { signup, login, me, logout, forgotPassword, resetPassword };
+module.exports = {
+  signup,
+  login,
+  me,
+  logout,
+  changePassword,
+  deleteAccount,
+  forgotPassword,
+  resetPassword,
+};

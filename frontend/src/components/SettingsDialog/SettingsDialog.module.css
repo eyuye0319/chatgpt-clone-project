@@ -151,3 +151,96 @@
 .logoutBtn:hover {
   background-color: var(--bg-hover);
 }
+
+/* Change password / Delete account, under the account row */
+.accountActions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.actionButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dangerBtn {
+  color: #f87171;
+}
+
+.accountForm {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+}
+
+.formField {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.formField input {
+  padding: 10px 12px;
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 14px;
+  outline: none;
+}
+
+.formField input:focus {
+  border-color: #10a37f;
+}
+
+.formField small {
+  font-size: 12px;
+}
+
+.formNote,
+.formError,
+.formWarning {
+  margin: 0;
+  font-size: 13px;
+}
+
+.formNote {
+  color: var(--text-secondary);
+}
+
+.formError,
+.formWarning {
+  color: #f87171;
+}
+
+.formSubmit {
+  align-self: flex-start;
+  padding: 8px 16px;
+  background-color: var(--text-primary);
+  border: none;
+  border-radius: 999px;
+  color: var(--bg-main);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.formSubmit:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.formDanger {
+  background-color: #dc2626;
+  color: #fff;
+}

@@ -8,6 +8,7 @@ import {
   getConversations,
   getModels,
   getProjects,
+  importGuestChat,
   moveChatToProject,
   regenerateAnswer,
   switchVersion,
@@ -28,6 +29,7 @@ import CodexPage from './components/CodexPage/CodexPage';
 import ShareDialog from './components/ShareDialog/ShareDialog';
 import SettingsDialog from './components/SettingsDialog/SettingsDialog';
 import { applyTheme, getThemeChoice } from './theme';
+import { loadGuestChat, saveGuestChat, takeGuestChat } from './utils/guestChat';
 import './App.css';
 
 // Shown (and saved by the backend) when Stop is pressed before any text arrived
@@ -42,19 +44,26 @@ const isSmallScreen = () => window.matchMedia(SMALL_SCREEN).matches;
 const GUEST_HISTORY_LIMIT = 40;
 
 // user: the logged-in user { id, name, email }, or null for a guest
-// (can chat, nothing is saved). onLogout: log out; onOpenAuth('login' or
+// (can chat, nothing is saved). onLogout: log out; onAccountDeleted: the
+// account was deleted in Settings; onOpenAuth('login' or
 // 'signup'): open the Log in / Sign up window (Root.jsx).
-function App({ user, onLogout, onOpenAuth }) {
+function App({ user, onLogout, onAccountDeleted, onOpenAuth }) {
   const isGuest = !user;
   const [chats, setChats] = useState([]); // list shown in the sidebar
   const [activeChatId, setActiveChatId] = useState(null); // null = new chat
-  const [conversations, setConversations] = useState([]);
+  // A guest's chat from before a page reload is shown again
+  const [conversations, setConversations] = useState(() =>
+    user ? [] : loadGuestChat()?.messages || [],
+  );
   const [isLoading, setIsLoading] = useState(false);
   // What the main area shows: 'chat', 'images' (the gallery), 'project', 'apps' or 'codex'
   const [view, setView] = useState('chat');
   const [apps, setApps] = useState(null); // ready-made helpers; null = loading
   const [appsError, setAppsError] = useState(false);
-  const [activeAppId, setActiveAppId] = useState(null); // app for the next new chat
+  // app for the next new chat (a guest's chat keeps the app it was started with)
+  const [activeAppId, setActiveAppId] = useState(() =>
+    user ? null : loadGuestChat()?.appId || null,
+  );
   const [projects, setProjects] = useState([]);
   const [activeProjectId, setActiveProjectId] = useState(null); // for view 'project'
   const [deepResearch, setDeepResearch] = useState(false); // for the next question
@@ -93,12 +102,20 @@ function App({ user, onLogout, onOpenAuth }) {
     }
   };
 
-  // When the page opens: load the chat list and open the most recent chat
+  // When the page opens: load the chat list and open the most recent chat.
+  // Just logged in after chatting as a guest: that chat is saved first, so
+  // it is the most recent one and opens.
   useEffect(() => {
     if (isGuest) return; // a guest has no saved chats
     let cancelled = false; // React StrictMode runs effects twice in development
 
-    getChats()
+    takeGuestChat(({ messages, appId }) =>
+      importGuestChat(
+        messages.map(({ role, content }) => ({ role, content })),
+        appId,
+      ).catch(error => console.error('Error saving the guest chat:', error)),
+    )
+      .then(() => getChats())
       .then(chatList => {
         if (cancelled) return;
         setChats(chatList);
@@ -135,6 +152,11 @@ function App({ user, onLogout, onOpenAuth }) {
       cancelled = true;
     };
   }, [isGuest]);
+
+  // A guest's chat is kept in this tab until they log in (utils/guestChat.js)
+  useEffect(() => {
+    if (isGuest) saveGuestChat(conversations, activeAppId);
+  }, [isGuest, conversations, activeAppId]);
 
   useEffect(() => {
     // Only the computer's choice is remembered; on a phone it always starts closed
@@ -922,6 +944,7 @@ function App({ user, onLogout, onOpenAuth }) {
           onDeleteChat={handleDeleteChat}
           user={user}
           onLogout={onLogout}
+          onAccountDeleted={onAccountDeleted}
           onOpenAuth={mode => {
             setIsSettingsOpen(false);
             onOpenAuth(mode);

@@ -66,6 +66,14 @@ With `Authorization: Bearer <token>`: `{ "user": { "id", "name", "email" } }`. T
 
 With `Authorization: Bearer <token>`: the token stops working at once.
 
+### POST `/auth/change-password` → `200 OK`
+
+With the login token: `{ "currentPassword": "...", "newPassword": "..." }`. The new password follows the sign-up rules. Every other login of the account ends; this one stays. A wrong current password: `401 Your current password is incorrect.` (it does not end the login). At most 10 wrong passwords per IP in 15 minutes (`429`).
+
+### DELETE `/auth/account` → `200 OK`
+
+With the login token: `{ "password": "..." }`. Deletes the account with **all** its chats, messages, files, projects, logins and reset links, in one transaction. Cannot be undone. A wrong password: `401 Your password is incorrect.`
+
 ### POST `/auth/forgot-password` → `200 OK`
 
 `{ "email": "abebe@example.com" }`. If the email has an account, it gets a link to `<APP_URL>/reset-password#token=<token>` (sent with EmailJS or Brevo; see [DEPLOY.md](DEPLOY.md#5-password-reset-emails)). The answer is always the same, `"If an account exists for this email, a link to reset the password has been sent."`, so nobody can use it to find out who has an account.
@@ -78,6 +86,24 @@ With `Authorization: Bearer <token>`: the token stops working at once.
 ### POST `/auth/reset-password` → `200 OK`
 
 `{ "token": "<from the link>", "password": "new-password-2" }`. The new password follows the sign-up rules. Every login of the account ends (so a stolen login stops working), and the answer logs in here: `{ "user", "token" }` like `/auth/login`. A wrong, used or expired link: `400 This reset link is invalid or has expired. Please ask for a new one.`
+
+---
+
+## POST `/chat/chats/import` → `201 Created`
+
+Saves the chat made as a guest (before logging in) as a new chat of the user. The React app calls it right after logging in or signing up.
+
+```json
+{
+  "messages": [
+    { "role": "user", "content": "What is Docker?" },
+    { "role": "assistant", "content": "Docker runs apps in containers..." }
+  ],
+  "appId": null
+}
+```
+
+1 to 40 messages, starting with a question; each text up to 50,000 characters. `appId` is optional (an app id from `GET /chat/apps`). Answer: `{ "chat": { "id", "title", "project_id", "app_id" } }`. Files are not saved: a guest's files only exist in the browser.
 
 ---
 

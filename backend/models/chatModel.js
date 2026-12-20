@@ -78,6 +78,40 @@ const create = async (userId, firstQuestion, { projectId = null, appId = null } 
   return { id: result.insertId, title, project_id: projectId, app_id: appId };
 };
 
+// Save a guest's chat (made before logging in) as a new chat of the user,
+// all or nothing. messages: [{ role, content }], starting with a question;
+// each message follows the one before it. Returns the new chat.
+const importChat = async (userId, messages, appId = null) => {
+  const title = makeTitle(messages[0].content);
+  const connection = await db.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [chat] = await connection.query(
+      "INSERT INTO chats (title, app_id, user_id) VALUES (?, ?, ?)",
+      [title, appId, userId]
+    );
+    let parentId = null;
+    for (const { role, content } of messages) {
+      const [message] = await connection.query(
+        "INSERT INTO conversations (role, content, chat_id, parent_id) VALUES (?, ?, ?, ?)",
+        [role, content, chat.insertId, parentId]
+      );
+      parentId = message.insertId;
+    }
+    await connection.query("UPDATE chats SET current_message_id = ? WHERE id = ?", [
+      parentId,
+      chat.insertId,
+    ]);
+    await connection.commit();
+    return { id: chat.insertId, title, project_id: null, app_id: appId };
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+};
+
 // The functions below change a chat by id only: callers first check with
 // findById(id, userId) that the chat belongs to the user.
 
@@ -166,6 +200,7 @@ const claim = async (clientId, userId) => {
 };
 
 module.exports = {
+  importChat,
   claim,
   setCurrentMessage,
   setArchived,

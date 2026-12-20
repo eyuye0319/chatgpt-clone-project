@@ -38,8 +38,8 @@ The backend runs on Render's free plan, which sleeps after 15 minutes without vi
 
 ## Features
 
-- **No login needed to chat:** like ChatGPT, the app opens straight on the chat. Guests can ask anything (also with files, Think, Deep research, Apps and Codex), but nothing is saved; **Log in** / **Sign up for free** (top right, or the box at the bottom of the sidebar) open the login window over the chat. Guests are limited to 20 questions per hour per IP.
-- **Accounts:** sign up and log in with email and password, like ChatGPT, to save your chats. Each user only sees their own chats, projects and images, on any device and browser. Passwords are stored only as scrypt hashes, login tokens only as SHA-256 hashes, and repeated wrong passwords are blocked for 15 minutes. **Settings → Log out** ends the login. **Forgot password?** emails a link (sent from your Gmail with [EmailJS](https://www.emailjs.com/), or with [Brevo](https://www.brevo.com/)) that works once, for 30 minutes; setting a new password logs out every other device. Shared links still work for anyone, and each file has its own secret key in its address ([details](docs/API.md#accounts-and-logging-in)).
+- **No login needed to chat:** like ChatGPT, the app opens straight on the chat. Guests can ask anything (also with files, Think, Deep research, Apps and Codex), but nothing is saved to an account: the chat stays in the browser tab (also after a reload) and is **saved into the account right after logging in or signing up** (text only, not files). **Log in** / **Sign up for free** (top right, or the box at the bottom of the sidebar) open the login window over the chat. Guests are limited to 20 questions per hour per IP.
+- **Accounts:** sign up and log in with email and password, like ChatGPT, to save your chats. Each user only sees their own chats, projects and images, on any device and browser. Passwords are stored only as scrypt hashes, login tokens only as SHA-256 hashes, and repeated wrong passwords are blocked for 15 minutes. **Settings → Log out** ends the login. **Forgot password?** emails a link (sent from your Gmail with [EmailJS](https://www.emailjs.com/), or with [Brevo](https://www.brevo.com/)) that works once, for 30 minutes; setting a new password logs out every other device. **Settings → Change password** (needs the current one; other devices are logged out) and **Settings → Delete account** (needs the password; deletes the account with all its chats, files and projects). Shared links still work for anyone, and each file has its own secret key in its address ([details](docs/API.md#accounts-and-logging-in)).
 - **Works on phones:** on a small screen the sidebar opens over the chat (tap outside to close), and wide tables and code scroll sideways.
 - Ask programming, software engineering, computer science and IT questions; answers are rendered as Markdown with syntax-highlighted code.
 - Off-topic questions get a polite rejection.
@@ -131,6 +131,9 @@ chatgpt-clone/
 | GET    | `/api/auth/me`             | The logged-in user                         |
 | POST   | `/api/chat/guest/stream`   | Ask without logging in (nothing is saved): `{ "question", "history": [{ "role", "content" }] }` |
 | POST   | `/api/auth/logout`         | End the login (the token stops working)    |
+| POST   | `/api/auth/change-password` | Change the password: `{ "currentPassword", "newPassword" }` |
+| DELETE | `/api/auth/account`        | Delete the account and all its data: `{ "password" }` |
+| POST   | `/api/chat/chats/import`   | Save the chat made as a guest: `{ "messages": [{ "role", "content" }], "appId" }` |
 | POST   | `/api/auth/forgot-password` | Email a link to reset the password: `{ "email" }` |
 | POST   | `/api/auth/reset-password` | Set a new password with the emailed link: `{ "token", "password" }` → `{ user, token }` |
 | GET    | `/api/chat/chats?search=docker` | List chats, most recent first (`search` is optional; `?archived=true` lists archived chats) |
@@ -203,7 +206,7 @@ cd backend
 npm run test:api
 ```
 
-The tests sign up two new test accounts (random emails), so they never touch your own chats. They check sign-up and login rules, that one user can't see or change the other's chats, projects and files, and that logging out ends the login; at the end they delete their test chats. The two test accounts stay in the `users` table.
+The tests sign up new test accounts (random emails), so they never touch your own chats. They check sign-up and login rules, that one user can't see or change the other's chats, projects and files, password changes, saving a guest chat, deleting an account, and that logging out ends the login. At the end they delete their test accounts, so a test run leaves nothing behind.
 
 See [docs/TESTING.md](docs/TESTING.md) for the Postman collection and full test cases.
 

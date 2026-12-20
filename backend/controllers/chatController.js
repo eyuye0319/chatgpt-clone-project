@@ -497,6 +497,45 @@ const parseGuestHistory = (value) => {
   return { history };
 };
 
+// POST /api/chat/chats/import   body: { "messages": [{ role, content }], "appId" }
+// After logging in, the chat made as a guest is saved as a new chat (its
+// files are not: a guest's files only stay in the browser).
+const importGuestChat = async (req, res) => {
+  const body = req.body || {};
+  const { messages } = body;
+  const valid =
+    Array.isArray(messages) &&
+    messages.length > 0 &&
+    messages.length <= GUEST_HISTORY_MAX_MESSAGES &&
+    messages.every(
+      (message) =>
+        message &&
+        (message.role === "user" || message.role === "assistant") &&
+        typeof message.content === "string" &&
+        message.content.trim() !== "" &&
+        message.content.length <= GUEST_HISTORY_MAX_LENGTH
+    ) &&
+    messages[0].role === "user";
+  if (!valid) {
+    return res.status(400).json({
+      success: false,
+      message: `messages must be 1 to ${GUEST_HISTORY_MAX_MESSAGES} messages ({ role, content }), starting with a question.`,
+    });
+  }
+
+  const appId = body.appId ?? null;
+  if (appId !== null && (typeof appId !== "string" || !findApp(appId))) {
+    return res.status(400).json({ success: false, message: "Unknown app." });
+  }
+
+  const chat = await Chat.importChat(
+    req.userId,
+    messages.map(({ role, content }) => ({ role, content })),
+    appId
+  );
+  res.status(201).json({ success: true, data: { chat } });
+};
+
 const createGuestStream = async (req, res) => {
   const body = req.body || {};
   const { error, values } = parseQuestionOptions(body);
@@ -950,6 +989,7 @@ const getApps = (req, res) => {
 module.exports = {
   createConversationStream,
   createGuestStream,
+  importGuestChat,
   deleteChat,
   getApps,
   getModels,

@@ -4,6 +4,8 @@ const {
   login,
   me,
   logout,
+  changePassword,
+  deleteAccount,
   forgotPassword,
   resetPassword,
 } = require("../controllers/authController");
@@ -50,5 +52,16 @@ router.post("/reset-password", resetLimit, resetPassword);
 router.post("/login", loginLimit, login);
 router.get("/me", requireAuth, me);
 router.post("/logout", requireAuth, logout);
+
+// Wrong current passwords in Settings: 10 per IP in 15 minutes
+const passwordCheckLimit = rateLimit({
+  max: 10,
+  windowMinutes: 15,
+  countIf: (status) => status === 401,
+  message: "Too many wrong passwords. Please wait 15 minutes and try again.",
+});
+
+router.post("/change-password", requireAuth, passwordCheckLimit, changePassword);
+router.delete("/account", requireAuth, passwordCheckLimit, deleteAccount);
 
 module.exports = router;

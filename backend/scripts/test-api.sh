@@ -467,6 +467,77 @@ SHARE_TOKEN=$(curl_as -s -X POST "$BASE_URL/api/chat/chats/$CHAT_ID/share" | gre
 AS="" check_body "Anyone can open A's shared link, with the file key" "\"key\":\"$FILE_KEY\"" \
   "$BASE_URL/api/chat/share/$SHARE_TOKEN"
 
+# ---- Settings: change password, save a guest chat, delete account ----
+# (with a third test account C, so the checks above are not affected)
+
+TOKEN_C=$(signup_token c)
+TOKEN_C2=$(curl -s -m 30 -X POST "$BASE_URL/api/auth/login" -H "Content-Type: application/json" \
+  -d "{\"email\":\"test-$RUN-c@example.com\",\"password\":\"$PASSWORD\"}" |
+  grep -o '"token":"[^"]*"' | cut -d'"' -f4) # C logged in on a second device
+
+AS="$TOKEN_C" check "Change password with a wrong current password" 401 \
+  -X POST "$BASE_URL/api/auth/change-password" -H "Content-Type: application/json" \
+  -d '{"currentPassword":"wrong-password-1","newPassword":"new-password-2"}'
+
+AS="$TOKEN_C" check "Change password to a weak one" 400 \
+  -X POST "$BASE_URL/api/auth/change-password" -H "Content-Type: application/json" \
+  -d "{\"currentPassword\":\"$PASSWORD\",\"newPassword\":\"short\"}"
+
+AS="$TOKEN_C" check "Change password" 200 \
+  -X POST "$BASE_URL/api/auth/change-password" -H "Content-Type: application/json" \
+  -d "{\"currentPassword\":\"$PASSWORD\",\"newPassword\":\"new-password-2\"}"
+
+AS="$TOKEN_C" check "This device stays logged in" 200 \
+  "$BASE_URL/api/auth/me"
+
+AS="$TOKEN_C2" check "The other device is logged out" 401 \
+  "$BASE_URL/api/auth/me"
+
+AS="" check "Log in with the new password" 200 \
+  -X POST "$BASE_URL/api/auth/login" -H "Content-Type: application/json" \
+  -d "{\"email\":\"test-$RUN-c@example.com\",\"password\":\"new-password-2\"}"
+
+AS="$TOKEN_C" check "Save a guest chat that starts with an answer" 400 \
+  -X POST "$BASE_URL/api/chat/chats/import" -H "Content-Type: application/json" \
+  -d '{"messages":[{"role":"assistant","content":"Hi"}]}'
+
+AS="$TOKEN_C" check "Save a guest chat with an unknown app" 400 \
+  -X POST "$BASE_URL/api/chat/chats/import" -H "Content-Type: application/json" \
+  -d '{"messages":[{"role":"user","content":"Hi"}],"appId":"no-such-app"}'
+
+AS="" check "Save a guest chat when not logged in" 401 \
+  -X POST "$BASE_URL/api/chat/chats/import" -H "Content-Type: application/json" \
+  -d '{"messages":[{"role":"user","content":"Hi"}]}'
+
+IMPORTED_ID=$(AS="$TOKEN_C" curl_as -s -X POST "$BASE_URL/api/chat/chats/import" \
+  -H "Content-Type: application/json" \
+  -d '{"messages":[{"role":"user","content":"What is Docker?"},{"role":"assistant","content":"Docker runs apps in containers."}]}' |
+  grep -o '"id":[0-9]*' | head -1 | grep -o '[0-9]*')
+
+AS="$TOKEN_C" check_body "The saved guest chat has both messages" "Docker runs apps in containers" \
+  "$BASE_URL/api/chat/conversations?chatId=$IMPORTED_ID"
+
+AS="$TOKEN_B" check "Another user cannot open the saved guest chat" 404 \
+  "$BASE_URL/api/chat/conversations?chatId=$IMPORTED_ID"
+
+AS="$TOKEN_C" check "Delete account with a wrong password" 401 \
+  -X DELETE "$BASE_URL/api/auth/account" -H "Content-Type: application/json" \
+  -d '{"password":"wrong-password-1"}'
+
+AS="$TOKEN_C" check "Delete account" 200 \
+  -X DELETE "$BASE_URL/api/auth/account" -H "Content-Type: application/json" \
+  -d '{"password":"new-password-2"}'
+
+AS="$TOKEN_C" check "The deleted account is logged out" 401 \
+  "$BASE_URL/api/auth/me"
+
+AS="" check "The deleted account cannot log in" 401 \
+  -X POST "$BASE_URL/api/auth/login" -H "Content-Type: application/json" \
+  -d "{\"email\":\"test-$RUN-c@example.com\",\"password\":\"new-password-2\"}"
+
+AS="$TOKEN_B" check "The deleted account's chat is gone too" 404 \
+  "$BASE_URL/api/chat/conversations?chatId=$IMPORTED_ID"
+
 # Clean up user A's test data
 check "User A deletes its project" 200 \
   -X DELETE "$BASE_URL/api/chat/projects/$PROJECT_ID"
@@ -485,5 +556,15 @@ check "Log out" 200 \
 
 check "The token stops working after logging out" 401 \
   "$BASE_URL/api/chat/chats"
+
+# Delete the test accounts A and B, so a test run leaves nothing behind
+TOKEN_A=$(curl -s -m 30 -X POST "$BASE_URL/api/auth/login" -H "Content-Type: application/json" \
+  -d "{\"email\":\"test-$RUN-a@example.com\",\"password\":\"$PASSWORD\"}" |
+  grep -o '"token":"[^"]*"' | cut -d'"' -f4)
+for token in "$TOKEN_A" "$TOKEN_B"; do
+  AS="$token" check "Delete a test account" 200 \
+    -X DELETE "$BASE_URL/api/auth/account" -H "Content-Type: application/json" \
+    -d "{\"password\":\"$PASSWORD\"}"
+done
 
 exit $FAILED

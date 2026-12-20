@@ -4,6 +4,7 @@ const express = require("express");
 const {
   createConversationStream,
   createGuestStream,
+  importGuestChat,
   deleteChat,
   getApps,
   getModels,
@@ -52,6 +53,7 @@ router.use(requireAuth);
 
 // Connect each URL + method to its controller
 router.get("/chats", getChats);
+router.post("/chats/import", importGuestChat); // the guest chat, after logging in
 router.patch("/chats/:id", updateChat); // rename and/or move to a project
 router.delete("/chats/:id", deleteChat);
 router.post("/chats/:id/regenerate", regenerateAnswer);

@@ -34,9 +34,18 @@ const remove = async (token) => {
   await db.query("DELETE FROM sessions WHERE token_hash = ?", [hashToken(token)]);
 };
 
+// Every other login of a user ends (after a password change); the one
+// with keepToken stays
+const removeOthers = async (userId, keepToken) => {
+  await db.query("DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?", [
+    userId,
+    hashToken(keepToken),
+  ]);
+};
+
 // Clean up old logins (called now and then)
 const removeExpired = async () => {
   await db.query("DELETE FROM sessions WHERE expires_at <= CURRENT_TIMESTAMP");
 };
 
-module.exports = { create, findUserByToken, remove, removeExpired };
+module.exports = { create, findUserByToken, remove, removeOthers, removeExpired };

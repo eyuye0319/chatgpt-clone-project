@@ -39,7 +39,7 @@ The backend runs on Render's free plan, which sleeps after 15 minutes without vi
 ## Features
 
 - **No login needed to chat:** like ChatGPT, the app opens straight on the chat. Guests can ask anything (also with files, Think, Deep research, Apps and Codex), but nothing is saved; **Log in** / **Sign up for free** (top right, or the box at the bottom of the sidebar) open the login window over the chat. Guests are limited to 20 questions per hour per IP.
-- **Accounts:** sign up and log in with email and password, like ChatGPT, to save your chats. Each user only sees their own chats, projects and images, on any device and browser. Passwords are stored only as scrypt hashes, login tokens only as SHA-256 hashes, and repeated wrong passwords are blocked for 15 minutes. **Settings → Log out** ends the login. Shared links still work for anyone, and each file has its own secret key in its address ([details](docs/API.md#accounts-and-logging-in)).
+- **Accounts:** sign up and log in with email and password, like ChatGPT, to save your chats. Each user only sees their own chats, projects and images, on any device and browser. Passwords are stored only as scrypt hashes, login tokens only as SHA-256 hashes, and repeated wrong passwords are blocked for 15 minutes. **Settings → Log out** ends the login. **Forgot password?** emails a link (sent with [Brevo](https://www.brevo.com/)) that works once, for 30 minutes; setting a new password logs out every other device. Shared links still work for anyone, and each file has its own secret key in its address ([details](docs/API.md#accounts-and-logging-in)).
 - **Works on phones:** on a small screen the sidebar opens over the chat (tap outside to close), and wide tables and code scroll sideways.
 - Ask programming, software engineering, computer science and IT questions; answers are rendered as Markdown with syntax-highlighted code.
 - Off-topic questions get a polite rejection.
@@ -131,6 +131,8 @@ chatgpt-clone/
 | GET    | `/api/auth/me`             | The logged-in user                         |
 | POST   | `/api/chat/guest/stream`   | Ask without logging in (nothing is saved): `{ "question", "history": [{ "role", "content" }] }` |
 | POST   | `/api/auth/logout`         | End the login (the token stops working)    |
+| POST   | `/api/auth/forgot-password` | Email a link to reset the password: `{ "email" }` |
+| POST   | `/api/auth/reset-password` | Set a new password with the emailed link: `{ "token", "password" }` → `{ user, token }` |
 | GET    | `/api/chat/chats?search=docker` | List chats, most recent first (`search` is optional; `?archived=true` lists archived chats) |
 | PATCH  | `/api/chat/chats/:id`      | Rename, move and/or archive a chat: `{ "title": "...", "projectId": 3, "archived": true }` |
 | POST   | `/api/chat/chats/:id/share` | Create or update the chat's shared link |
@@ -162,7 +164,7 @@ Full request/response examples and error codes: [docs/API.md](docs/API.md)
 mysql -u root -p < backend/db/schema.sql
 ```
 
-**Upgrading an older database?** Run each migration once, in order. Nothing is deleted: `001` moves existing messages into a chat called "Earlier conversation", `002` adds the table for attached files, `003` adds projects, `004` remembers which app a chat uses, `005` adds message versions (existing chats keep all their messages), and `006` adds archived chats and shared links. `007` (private chats per browser) and `008` (accounts) are applied by the backend itself when it starts; chats saved before `007` have no owner, so nobody sees them any more.
+**Upgrading an older database?** Run each migration once, in order. Nothing is deleted: `001` moves existing messages into a chat called "Earlier conversation", `002` adds the table for attached files, `003` adds projects, `004` remembers which app a chat uses, `005` adds message versions (existing chats keep all their messages), and `006` adds archived chats and shared links. `007` (private chats per browser) `008` (accounts) and `009` (password reset links) are applied by the backend itself when it starts; chats saved before `007` have no owner, so nobody sees them any more.
 
 ```bash
 mysql -u root -p < backend/db/migrations/001_add_chats.sql

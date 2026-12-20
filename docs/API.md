@@ -66,6 +66,19 @@ With `Authorization: Bearer <token>`: `{ "user": { "id", "name", "email" } }`. T
 
 With `Authorization: Bearer <token>`: the token stops working at once.
 
+### POST `/auth/forgot-password` → `200 OK`
+
+`{ "email": "abebe@example.com" }`. If the email has an account, it gets a link to `<APP_URL>/reset-password#token=<token>` (sent with Brevo; see [DEPLOY.md](DEPLOY.md#5-password-reset-emails-brevo)). The answer is always the same, `"If an account exists for this email, a link to reset the password has been sent."`, so nobody can use it to find out who has an account.
+
+- A link works **once**, for **30 minutes**. Asking again makes the older link stop working. Only a SHA-256 hash of the token is stored.
+- The token is after `#`, so browsers never send it to a server or in a `Referer`.
+- At most 5 emails per IP per hour (`429`).
+- Without Brevo settings, locally the link is printed in the backend terminal; online (Render) the answer is `503 Password reset by email is not available right now.`
+
+### POST `/auth/reset-password` → `200 OK`
+
+`{ "token": "<from the link>", "password": "new-password-2" }`. The new password follows the sign-up rules. Every login of the account ends (so a stolen login stops working), and the answer logs in here: `{ "user", "token" }` like `/auth/login`. A wrong, used or expired link: `400 This reset link is invalid or has expired. Please ask for a new one.`
+
 ---
 
 ## GET `/chat/chats`

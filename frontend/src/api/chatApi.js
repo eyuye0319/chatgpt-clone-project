@@ -7,30 +7,110 @@ import axios from 'axios';
 const API_BASE_URL =
   import.meta.env.VITE_API_URL || 'http://localhost:3777/api';
 
-// Private chats without accounts: this browser gets a random id once, saved
-// in localStorage, and sends it with every request. The backend shows each
-// browser only its own chats, projects and images.
-const CLIENT_ID_KEY = 'clientId';
-const getClientId = () => {
-  let id = localStorage.getItem(CLIENT_ID_KEY);
-  if (!/^[A-Za-z0-9_-]{16,64}$/.test(id || '')) {
-    // 16 random bytes as hex (crypto.randomUUID only works on https/localhost)
-    const bytes = crypto.getRandomValues(new Uint8Array(16));
-    id = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
-    localStorage.setItem(CLIENT_ID_KEY, id);
-  }
-  return id;
+// ---- Accounts ----
+// After logging in, the backend gives a token. It is kept in localStorage and
+// sent with every request as  Authorization: Bearer <token>; the backend then
+// shows only this user's chats. A 401 answer means the login has ended.
+const TOKEN_KEY = 'authToken';
+const getToken = () => localStorage.getItem(TOKEN_KEY);
+const authHeaders = () => {
+  const token = getToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
 };
-const clientHeaders = () => ({ 'X-Client-Id': getClientId() });
 
-// axios with the X-Client-Id header on every request
+// The login ended (expired, or logged out elsewhere): main.jsx shows the login page
+export const AUTH_EXPIRED_EVENT = 'auth:expired';
+const loginEnded = () => {
+  localStorage.removeItem(TOKEN_KEY);
+  window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
+};
+
+// Before accounts existed, each browser had a random id (X-Client-Id) and its
+// own chats. Sending it with sign-up/login moves those chats into the account.
+const oldBrowserId = () => {
+  const id = localStorage.getItem('clientId');
+  return id ? { 'X-Client-Id': id } : {};
+};
+
+// axios with the login token on every request
 const api = axios.create();
 api.interceptors.request.use(config => {
-  config.headers.set(clientHeaders());
+  config.headers.set(authHeaders());
   return config;
 });
+api.interceptors.response.use(undefined, error => {
+  if (error.response?.status === 401) loginEnded();
+  return Promise.reject(error);
+});
 
-// GET /api/chat/chats → array of chats, most recently used first
+export const hasToken = () => Boolean(getToken());
+
+// The message to show for a failed sign-up/login (from the backend when it sent one)
+const authError = (error, fallback) => {
+  const wrapped = new Error(error.message);
+  wrapped.userMessage =
+    error.response?.data?.message ||
+    (error.response ? fallback : 'Cannot reach the server. Please try again in a minute.');
+  return wrapped;
+};
+
+const saveLogin = data => {
+  localStorage.setItem(TOKEN_KEY, data.token);
+  localStorage.removeItem('clientId'); // its chats now belong to the account
+  return data.user;
+};
+
+// POST /api/auth/signup → the new user (and they are logged in)
+export const signup = async ({ name, email, password }) => {
+  try {
+    const response = await axios.post(
+      `${API_BASE_URL}/auth/signup`,
+      { name, email, password },
+      { headers: oldBrowserId() },
+    );
+    return saveLogin(response.data.data);
+  } catch (error) {
+    throw authError(error, 'Could not create the account. Please try again.');
+  }
+};
+
+// POST /api/auth/login → the user
+export const login = async ({ email, password }) => {
+  try {
+    const response = await axios.post(
+      `${API_BASE_URL}/auth/login`,
+      { email, password },
+      { headers: oldBrowserId() },
+    );
+    return saveLogin(response.data.data);
+  } catch (error) {
+    throw authError(error, 'Could not log in. Please try again.');
+  }
+};
+
+// GET /api/auth/me → the logged-in user (null when the saved token is not valid)
+export const getMe = async () => {
+  try {
+    const response = await axios.get(`${API_BASE_URL}/auth/me`, { headers: authHeaders() });
+    return response.data.data.user;
+  } catch (error) {
+    if (error.response?.status === 401) {
+      localStorage.removeItem(TOKEN_KEY);
+      return null;
+    }
+    throw error;
+  }
+};
+
+// POST /api/auth/logout → the token stops working; forget it here too
+export const logout = async () => {
+  try {
+    await axios.post(`${API_BASE_URL}/auth/logout`, null, { headers: authHeaders() });
+  } finally {
+    localStorage.removeItem(TOKEN_KEY);
+  }
+};
+
 export const getChats = async () => {
   const response = await api.get(`${API_BASE_URL}/chat/chats`);
   return response.data.data.chats;
@@ -176,7 +256,7 @@ export const streamQuestion = async (
 ) => {
   const response = await fetch(`${API_BASE_URL}/chat/conversations/stream`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...clientHeaders() },
+    headers: { 'Content-Type': 'application/json', ...authHeaders() },
     body: JSON.stringify({
       question,
       chatId,
@@ -190,6 +270,8 @@ export const streamQuestion = async (
     }),
     signal,
   });
+
+  if (response.status === 401) loginEnded();
 
   // A bad request (e.g. too long) gets a normal JSON error instead of a stream
   if (!response.ok) {

@@ -62,6 +62,17 @@ body {
   width: 100%;
 }
 
+/* While a saved login is checked (the free backend may be waking up) */
+.appLoading {
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary);
+  font-size: 15px;
+}
+
 /* Phone only: the dark layer behind the open sidebar */
 .sidebarBackdrop {
   display: none;

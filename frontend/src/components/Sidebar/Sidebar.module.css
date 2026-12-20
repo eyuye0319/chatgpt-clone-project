@@ -78,7 +78,16 @@
 .profileText {
   display: flex;
   flex-direction: column;
+  min-width: 0; /* lets long text end with "…" */
   line-height: 1.25;
+}
+
+/* Name and email: long ones end with "…" */
+.profileName,
+.profilePlan {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .profileName {

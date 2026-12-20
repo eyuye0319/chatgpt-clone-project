@@ -36,7 +36,8 @@ const STOPPED_NOTE = '*Stopped before an answer was written.*';
 const SMALL_SCREEN = '(max-width: 768px)';
 const isSmallScreen = () => window.matchMedia(SMALL_SCREEN).matches;
 
-function App() {
+// user: the logged-in user { id, name, email }; onLogout: log out (Root.jsx)
+function App({ user, onLogout }) {
   const [chats, setChats] = useState([]); // list shown in the sidebar
   const [activeChatId, setActiveChatId] = useState(null); // null = new chat
   const [conversations, setConversations] = useState([]);
@@ -693,6 +694,7 @@ function App() {
           onDeleteProject={handleDeleteProject}
           onCloseSidebar={() => setIsSidebarOpen(false)}
           onOpenSettings={() => setIsSettingsOpen(true)}
+          user={user}
           isBusy={isLoading}
         />
       )}
@@ -710,6 +712,7 @@ function App() {
           }
           // the avatar is in the sidebar's profile row; here only when it is closed
           onOpenSettings={isSidebarOpen ? undefined : () => setIsSettingsOpen(true)}
+          user={user}
         />
 
         {view === 'apps' ? (
@@ -788,6 +791,8 @@ function App() {
           onOpenChat={handleOpenArchivedChat}
           onUnarchive={handleUnarchiveChat}
           onDeleteChat={handleDeleteChat}
+          user={user}
+          onLogout={onLogout}
           onClose={() => setIsSettingsOpen(false)}
         />
       )}

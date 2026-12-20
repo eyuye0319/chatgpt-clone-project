@@ -185,3 +185,20 @@
   background-color: var(--bg-hover);
   color: var(--text-primary);
 }
+
+/* "Forgot password?" under the password, at the left */
+.forgotLink {
+  align-self: flex-start;
+  margin-top: -6px;
+  padding: 0;
+  background: none;
+  border: none;
+  color: #10a37f;
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.forgotLink:hover {
+  text-decoration: underline;
+}

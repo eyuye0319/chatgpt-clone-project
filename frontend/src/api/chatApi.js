@@ -88,6 +88,30 @@ export const login = async ({ email, password }) => {
   }
 };
 
+// POST /api/auth/forgot-password → the message to show (the same whether
+// or not the email has an account)
+export const forgotPassword = async email => {
+  try {
+    const response = await axios.post(`${API_BASE_URL}/auth/forgot-password`, { email });
+    return response.data.message;
+  } catch (error) {
+    throw authError(error, 'Could not send the email. Please try again.');
+  }
+};
+
+// POST /api/auth/reset-password → the user (logged in with the new password)
+export const resetPassword = async (token, password) => {
+  try {
+    const response = await axios.post(`${API_BASE_URL}/auth/reset-password`, {
+      token,
+      password,
+    });
+    return saveLogin(response.data.data);
+  } catch (error) {
+    throw authError(error, 'Could not change the password. Please try again.');
+  }
+};
+
 // GET /api/auth/me → the logged-in user (null when the saved token is not valid)
 export const getMe = async () => {
   try {

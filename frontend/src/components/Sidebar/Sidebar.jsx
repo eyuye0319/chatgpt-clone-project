@@ -225,9 +225,7 @@ export default function Sidebar({
         // A guest: what logging in gives, like ChatGPT's box
         <div className={styles.guestBox}>
           <p className={styles.guestTitle}>Save your chat history</p>
-          <p className={styles.guestText}>
-            Log in to save your chats, see them on every device and use projects.
-          </p>
+          <p className={styles.guestText}>Log in to save your chats.</p>
           <div className={styles.guestButtons}>
             <button
               type='button'
@@ -250,7 +248,7 @@ export default function Sidebar({
               aria-label='Settings'
               onClick={onOpenSettings}
             >
-              <Settings size={18} />
+              <Settings size={15} />
             </button>
           </div>
         </div>

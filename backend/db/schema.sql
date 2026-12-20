@@ -8,7 +8,9 @@ USE chatgpt_clone;
 CREATE TABLE IF NOT EXISTS projects (
   id         INT AUTO_INCREMENT PRIMARY KEY,
   name       VARCHAR(100) NOT NULL,
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  owner_id   VARCHAR(64) NULL, -- the browser that made it (X-Client-Id header)
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_projects_owner (owner_id)
 );
 
 -- One row per chat (shown in the sidebar "Recents" list, or inside its project)
@@ -21,9 +23,11 @@ CREATE TABLE IF NOT EXISTS chats (
   archived_at TIMESTAMP NULL, -- archived chats are hidden from Recents
   share_token VARCHAR(32) NULL, -- random id in the shared link /share/<token>
   shared_message_id INT NULL, -- the shared link shows the chat up to here
+  owner_id   VARCHAR(64) NULL, -- the browser that made it; only it sees the chat
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   UNIQUE INDEX idx_chats_share_token (share_token),
+  INDEX idx_chats_owner (owner_id),
   -- Deleting a project keeps its chats (they leave the project)
   CONSTRAINT fk_chats_project
     FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE SET NULL
@@ -51,6 +55,7 @@ CREATE TABLE IF NOT EXISTS attachments (
   name            VARCHAR(255) NOT NULL,
   mime_type       VARCHAR(100) NOT NULL,
   data            LONGBLOB NOT NULL,
+  access_key      VARCHAR(32) NULL, -- random key in the file's URL (?key=...)
   created_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_attachments_conversation
     FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE CASCADE

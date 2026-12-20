@@ -7,15 +7,38 @@ import axios from 'axios';
 const API_BASE_URL =
   import.meta.env.VITE_API_URL || 'http://localhost:3777/api';
 
+// Private chats without accounts: this browser gets a random id once, saved
+// in localStorage, and sends it with every request. The backend shows each
+// browser only its own chats, projects and images.
+const CLIENT_ID_KEY = 'clientId';
+const getClientId = () => {
+  let id = localStorage.getItem(CLIENT_ID_KEY);
+  if (!/^[A-Za-z0-9_-]{16,64}$/.test(id || '')) {
+    // 16 random bytes as hex (crypto.randomUUID only works on https/localhost)
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    id = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+    localStorage.setItem(CLIENT_ID_KEY, id);
+  }
+  return id;
+};
+const clientHeaders = () => ({ 'X-Client-Id': getClientId() });
+
+// axios with the X-Client-Id header on every request
+const api = axios.create();
+api.interceptors.request.use(config => {
+  config.headers.set(clientHeaders());
+  return config;
+});
+
 // GET /api/chat/chats → array of chats, most recently used first
 export const getChats = async () => {
-  const response = await axios.get(`${API_BASE_URL}/chat/chats`);
+  const response = await api.get(`${API_BASE_URL}/chat/chats`);
   return response.data.data.chats;
 };
 
 // GET /api/chat/chats?search=docker → chats whose title or messages contain the text
 export const searchChats = async text => {
-  const response = await axios.get(`${API_BASE_URL}/chat/chats`, {
+  const response = await api.get(`${API_BASE_URL}/chat/chats`, {
     params: { search: text },
   });
   return response.data.data.chats;
@@ -23,7 +46,7 @@ export const searchChats = async text => {
 
 // PATCH /api/chat/chats/5 → returns { id, title } with the saved title
 export const renameChat = async (chatId, title) => {
-  const response = await axios.patch(`${API_BASE_URL}/chat/chats/${chatId}`, {
+  const response = await api.patch(`${API_BASE_URL}/chat/chats/${chatId}`, {
     title,
   });
   return response.data.data.chat;
@@ -32,7 +55,7 @@ export const renameChat = async (chatId, title) => {
 // PATCH /api/chat/chats/5 with { projectId } → move a chat into a project,
 // or out of it with projectId null. Returns { id, title, project_id }
 export const moveChatToProject = async (chatId, projectId) => {
-  const response = await axios.patch(`${API_BASE_URL}/chat/chats/${chatId}`, {
+  const response = await api.patch(`${API_BASE_URL}/chat/chats/${chatId}`, {
     projectId,
   });
   return response.data.data.chat;
@@ -40,18 +63,18 @@ export const moveChatToProject = async (chatId, projectId) => {
 
 // DELETE /api/chat/chats/5 → deletes the chat with its messages and files
 export const deleteChat = async chatId => {
-  await axios.delete(`${API_BASE_URL}/chat/chats/${chatId}`);
+  await api.delete(`${API_BASE_URL}/chat/chats/${chatId}`);
 };
 
 // PATCH /api/chat/chats/5 with { archived } → archive a chat (hidden from
 // Recents) or bring it back with archived false
 export const setChatArchived = async (chatId, archived) => {
-  await axios.patch(`${API_BASE_URL}/chat/chats/${chatId}`, { archived });
+  await api.patch(`${API_BASE_URL}/chat/chats/${chatId}`, { archived });
 };
 
 // GET /api/chat/chats?archived=true → the archived chats (Settings)
 export const getArchivedChats = async () => {
-  const response = await axios.get(`${API_BASE_URL}/chat/chats`, {
+  const response = await api.get(`${API_BASE_URL}/chat/chats`, {
     params: { archived: true },
   });
   return response.data.data.chats;
@@ -60,18 +83,18 @@ export const getArchivedChats = async () => {
 // POST /api/chat/chats/5/share → create or update the shared link.
 // Returns the link's token: the page is /share/<token>
 export const shareChat = async chatId => {
-  const response = await axios.post(`${API_BASE_URL}/chat/chats/${chatId}/share`);
+  const response = await api.post(`${API_BASE_URL}/chat/chats/${chatId}/share`);
   return response.data.data.shareToken;
 };
 
 // DELETE /api/chat/chats/5/share → the shared link stops working
 export const unshareChat = async chatId => {
-  await axios.delete(`${API_BASE_URL}/chat/chats/${chatId}/share`);
+  await api.delete(`${API_BASE_URL}/chat/chats/${chatId}/share`);
 };
 
 // GET /api/chat/share/<token> → { title, conversations } of a shared chat
 export const getSharedChat = async token => {
-  const response = await axios.get(
+  const response = await api.get(
     `${API_BASE_URL}/chat/share/${encodeURIComponent(token)}`,
   );
   return response.data.data;
@@ -82,7 +105,7 @@ export const shareUrl = token => `${window.location.origin}/share/${token}`;
 
 // GET /api/chat/conversations?chatId=5 → messages of one chat
 export const getConversations = async chatId => {
-  const response = await axios.get(`${API_BASE_URL}/chat/conversations`, {
+  const response = await api.get(`${API_BASE_URL}/chat/conversations`, {
     params: { chatId },
   });
   return response.data.data.conversations;
@@ -109,7 +132,7 @@ export const sendQuestion = async (
     model = 'flash',
   } = {},
 ) => {
-  const response = await axios.post(`${API_BASE_URL}/chat/conversations`, {
+  const response = await api.post(`${API_BASE_URL}/chat/conversations`, {
     question,
     chatId,
     attachments,
@@ -125,7 +148,7 @@ export const sendQuestion = async (
 // GET /api/chat/images → every attached image, newest first:
 // [{ id, name, mimeType, createdAt, chatId, chatTitle }]
 export const getImages = async () => {
-  const response = await axios.get(`${API_BASE_URL}/chat/images`);
+  const response = await api.get(`${API_BASE_URL}/chat/images`);
   return response.data.data.images;
 };
 
@@ -153,7 +176,7 @@ export const streamQuestion = async (
 ) => {
   const response = await fetch(`${API_BASE_URL}/chat/conversations/stream`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...clientHeaders() },
     body: JSON.stringify({
       question,
       chatId,
@@ -213,7 +236,7 @@ export const streamQuestion = async (
 // POST /api/chat/chats/5/regenerate → a new version of the chat's last answer.
 // Returns the chat's messages, now showing the new answer ("< 2/2 >").
 export const regenerateAnswer = async (chatId, model = 'flash') => {
-  const response = await axios.post(
+  const response = await api.post(
     `${API_BASE_URL}/chat/chats/${chatId}/regenerate`,
     { model },
   );
@@ -223,7 +246,7 @@ export const regenerateAnswer = async (chatId, model = 'flash') => {
 // POST /api/chat/chats/5/versions { messageId } → "< 2/3 >": show another
 // version of a message. Returns the chat's messages in that version.
 export const switchVersion = async (chatId, messageId) => {
-  const response = await axios.post(`${API_BASE_URL}/chat/chats/${chatId}/versions`, {
+  const response = await api.post(`${API_BASE_URL}/chat/chats/${chatId}/versions`, {
     messageId,
   });
   return response.data.data.conversations;
@@ -231,13 +254,13 @@ export const switchVersion = async (chatId, messageId) => {
 
 // GET /api/chat/models → [{ id, name, description, model }] for the header picker
 export const getModels = async () => {
-  const response = await axios.get(`${API_BASE_URL}/chat/models`);
+  const response = await api.get(`${API_BASE_URL}/chat/models`);
   return response.data.data.models;
 };
 
 // GET /api/chat/apps → [{ id, name, description, icon, starter }]
 export const getApps = async () => {
-  const response = await axios.get(`${API_BASE_URL}/chat/apps`);
+  const response = await api.get(`${API_BASE_URL}/chat/apps`);
   return response.data.data.apps;
 };
 
@@ -245,19 +268,19 @@ export const getApps = async () => {
 
 // GET /api/chat/projects → [{ id, name, created_at, chat_count }], newest first
 export const getProjects = async () => {
-  const response = await axios.get(`${API_BASE_URL}/chat/projects`);
+  const response = await api.get(`${API_BASE_URL}/chat/projects`);
   return response.data.data.projects;
 };
 
 // POST /api/chat/projects → the new project { id, name, chat_count }
 export const createProject = async name => {
-  const response = await axios.post(`${API_BASE_URL}/chat/projects`, { name });
+  const response = await api.post(`${API_BASE_URL}/chat/projects`, { name });
   return response.data.data.project;
 };
 
 // PATCH /api/chat/projects/3 → { id, name } with the saved name
 export const renameProject = async (projectId, name) => {
-  const response = await axios.patch(`${API_BASE_URL}/chat/projects/${projectId}`, {
+  const response = await api.patch(`${API_BASE_URL}/chat/projects/${projectId}`, {
     name,
   });
   return response.data.data.project;
@@ -265,8 +288,10 @@ export const renameProject = async (projectId, name) => {
 
 // DELETE /api/chat/projects/3 → the project is deleted, its chats are kept
 export const deleteProject = async projectId => {
-  await axios.delete(`${API_BASE_URL}/chat/projects/${projectId}`);
+  await api.delete(`${API_BASE_URL}/chat/projects/${projectId}`);
 };
 
-// URL of a saved file, usable in <img src> or a link
-export const attachmentUrl = id => `${API_BASE_URL}/chat/attachments/${id}`;
+// URL of a saved file, usable in <img src> or a link.
+// file: { id, key } from a message or the gallery; the key is the permission.
+export const attachmentUrl = file =>
+  `${API_BASE_URL}/chat/attachments/${file.id}?key=${encodeURIComponent(file.key || '')}`;

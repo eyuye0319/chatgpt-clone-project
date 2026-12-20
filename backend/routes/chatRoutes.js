@@ -25,8 +25,19 @@ const {
   deleteProject,
 } = require("../controllers/projectController");
 
+const { requireClientId } = require("../middleware/clientId");
+
 // Create a router (a mini-app for chat-related URLs)
 const router = express.Router();
+
+// Public: no X-Client-Id needed
+router.get("/share/:token", getSharedChat); // read-only shared chat
+router.get("/attachments/:id", getAttachment); // needs the file's ?key=
+router.get("/apps", getApps);
+router.get("/models", getModels);
+
+// Everything below works with the asking browser's own chats and projects
+router.use(requireClientId);
 
 // Connect each URL + method to its controller
 router.get("/chats", getChats);
@@ -36,11 +47,7 @@ router.post("/chats/:id/regenerate", regenerateAnswer);
 router.post("/chats/:id/versions", switchVersion); // "< 2/3 >"
 router.post("/chats/:id/share", shareChat); // create or update the link
 router.delete("/chats/:id/share", unshareChat);
-router.get("/share/:token", getSharedChat); // read-only shared chat
-router.get("/attachments/:id", getAttachment);
 router.get("/images", getImages);
-router.get("/apps", getApps);
-router.get("/models", getModels);
 router.get("/projects", getProjects);
 router.post("/projects", createProject);
 router.patch("/projects/:id", renameProject);

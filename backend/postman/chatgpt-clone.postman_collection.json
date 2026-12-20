@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "ChatGPT Clone API",
-    "description": "Requests for testing the ChatGPT clone backend. Start the server with `npm run dev` first.",
+    "description": "Requests for testing the ChatGPT clone backend. Start the server with `npm run dev` first. Every request sends X-Client-Id: {{clientId}} (a pretend browser; it only sees its own chats). Change clientId to act as another browser.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -12,6 +12,10 @@
     {
       "key": "chatId",
       "value": "1"
+    },
+    {
+      "key": "clientId",
+      "value": "postman-browser-0001"
     }
   ],
   "item": [
@@ -35,14 +39,26 @@
       ],
       "request": {
         "method": "GET",
-        "url": "{{baseUrl}}/api/chat/chats"
+        "url": "{{baseUrl}}/api/chat/chats",
+        "header": [
+          {
+            "key": "X-Client-Id",
+            "value": "{{clientId}}"
+          }
+        ]
       }
     },
     {
       "name": "Get messages of one chat",
       "request": {
         "method": "GET",
-        "url": "{{baseUrl}}/api/chat/conversations?chatId={{chatId}}"
+        "url": "{{baseUrl}}/api/chat/conversations?chatId={{chatId}}",
+        "header": [
+          {
+            "key": "X-Client-Id",
+            "value": "{{clientId}}"
+          }
+        ]
       }
     },
     {
@@ -71,7 +87,13 @@
       ],
       "request": {
         "method": "GET",
-        "url": "{{baseUrl}}/api/chat/conversations"
+        "url": "{{baseUrl}}/api/chat/conversations",
+        "header": [
+          {
+            "key": "X-Client-Id",
+            "value": "{{clientId}}"
+          }
+        ]
       }
     },
     {
@@ -98,6 +120,10 @@
         "method": "POST",
         "header": [
           {
+            "key": "X-Client-Id",
+            "value": "{{clientId}}"
+          },
+          {
             "key": "Content-Type",
             "value": "application/json"
           }
@@ -119,6 +145,10 @@
       "request": {
         "method": "POST",
         "header": [
+          {
+            "key": "X-Client-Id",
+            "value": "{{clientId}}"
+          },
           {
             "key": "Content-Type",
             "value": "application/json"
@@ -142,6 +172,10 @@
         "method": "POST",
         "header": [
           {
+            "key": "X-Client-Id",
+            "value": "{{clientId}}"
+          },
+          {
             "key": "Content-Type",
             "value": "application/json"
           }
@@ -163,6 +197,10 @@
       "request": {
         "method": "POST",
         "header": [
+          {
+            "key": "X-Client-Id",
+            "value": "{{clientId}}"
+          },
           {
             "key": "Content-Type",
             "value": "application/json"
@@ -186,6 +224,10 @@
         "method": "POST",
         "header": [
           {
+            "key": "X-Client-Id",
+            "value": "{{clientId}}"
+          },
+          {
             "key": "Content-Type",
             "value": "application/json"
           }
@@ -207,6 +249,10 @@
       "request": {
         "method": "POST",
         "header": [
+          {
+            "key": "X-Client-Id",
+            "value": "{{clientId}}"
+          },
           {
             "key": "Content-Type",
             "value": "application/json"
@@ -230,6 +276,10 @@
         "method": "POST",
         "header": [
           {
+            "key": "X-Client-Id",
+            "value": "{{clientId}}"
+          },
+          {
             "key": "Content-Type",
             "value": "application/json"
           }
@@ -250,7 +300,13 @@
       "name": "Unknown route (expect 404)",
       "request": {
         "method": "GET",
-        "url": "{{baseUrl}}/api/hello"
+        "url": "{{baseUrl}}/api/hello",
+        "header": [
+          {
+            "key": "X-Client-Id",
+            "value": "{{clientId}}"
+          }
+        ]
       }
     }
   ]

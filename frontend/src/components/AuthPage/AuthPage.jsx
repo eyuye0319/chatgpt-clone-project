@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Eye, EyeOff, X } from 'lucide-react';
 import { forgotPassword, login, resetPassword, signup } from '../../api/chatApi';
+import { loadGuestChat } from '../../utils/guestChat';
 import styles from './AuthPage.module.css';
 
 const TEXTS = {
@@ -51,6 +52,8 @@ export default function AuthPage({
   const isSignup = mode === 'signup';
   const newPassword = isSignup || mode === 'reset'; // the password rules apply
   const text = TEXTS[mode];
+  // Chatted as a guest: that chat is saved into the account (App.jsx)
+  const [hasGuestChat] = useState(() => Boolean(loadGuestChat()));
 
   useEffect(() => {
     const handleKey = event => {
@@ -121,6 +124,10 @@ export default function AuthPage({
         </svg>
         <h1 className={styles.title}>{text.title}</h1>
         <p className={styles.subtitle}>{text.subtitle}</p>
+
+        {hasGuestChat && (mode === 'login' || mode === 'signup') && (
+          <p className={styles.guestNote}>Your current chat will be saved to your account.</p>
+        )}
 
         {notice && !error && !sentMessage && <p className={styles.notice}>{notice}</p>}
 

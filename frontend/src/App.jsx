@@ -32,6 +32,10 @@ import './App.css';
 // Shown (and saved by the backend) when Stop is pressed before any text arrived
 const STOPPED_NOTE = '*Stopped before an answer was written.*';
 
+// Phones and narrow windows: the sidebar opens over the chat (see App.css)
+const SMALL_SCREEN = '(max-width: 768px)';
+const isSmallScreen = () => window.matchMedia(SMALL_SCREEN).matches;
+
 function App() {
   const [chats, setChats] = useState([]); // list shown in the sidebar
   const [activeChatId, setActiveChatId] = useState(null); // null = new chat
@@ -46,9 +50,10 @@ function App() {
   const [activeProjectId, setActiveProjectId] = useState(null); // for view 'project'
   const [deepResearch, setDeepResearch] = useState(false); // for the next question
   const [loadingText, setLoadingText] = useState(''); // shown while waiting
-  // Remembered in the browser (localStorage), like ChatGPT does
+  // Remembered in the browser (localStorage), like ChatGPT does.
+  // On a phone it starts closed and opens over the chat.
   const [isSidebarOpen, setIsSidebarOpen] = useState(
-    () => localStorage.getItem('sidebarOpen') !== 'false',
+    () => !isSmallScreen() && localStorage.getItem('sidebarOpen') !== 'false',
   );
   const [models, setModels] = useState(null); // header model picker
   const [modelId, setModelId] = useState(() => localStorage.getItem('model') || 'flash');
@@ -121,7 +126,8 @@ function App() {
   }, []);
 
   useEffect(() => {
-    localStorage.setItem('sidebarOpen', String(isSidebarOpen));
+    // Only the computer's choice is remembered; on a phone it always starts closed
+    if (!isSmallScreen()) localStorage.setItem('sidebarOpen', String(isSidebarOpen));
   }, [isSidebarOpen]);
 
   useEffect(() => {
@@ -649,27 +655,39 @@ function App() {
   const pendingApp =
     activeChatId === null ? apps?.find(app => app.id === activeAppId) : undefined;
 
+  // On a phone, going somewhere from the sidebar also closes it (like ChatGPT)
+  const closingOnPhone =
+    handler =>
+    (...args) => {
+      if (isSmallScreen()) setIsSidebarOpen(false);
+      return handler(...args);
+    };
+
   return (
     <div className='app'>
+      {isSidebarOpen && (
+        // Phone only (hidden by CSS on a computer): tap outside to close
+        <div className='sidebarBackdrop' onClick={() => setIsSidebarOpen(false)} />
+      )}
       {isSidebarOpen && (
         <Sidebar
           chats={chats}
           activeChatId={activeChatId}
-          onSelectChat={handleSelectChat}
-          onNewChat={handleNewChat}
+          onSelectChat={closingOnPhone(handleSelectChat)}
+          onNewChat={closingOnPhone(handleNewChat)}
           onRenameChat={handleRenameChat}
           onDeleteChat={handleDeleteChat}
           onMoveChat={handleMoveChat}
           onShareChat={setShareTarget}
           onArchiveChat={handleArchiveChat}
           activeView={view}
-          onOpenImages={handleOpenImages}
-          onStartDeepResearch={handleStartDeepResearch}
-          onOpenApps={handleOpenApps}
-          onOpenCodex={handleOpenCodex}
+          onOpenImages={closingOnPhone(handleOpenImages)}
+          onStartDeepResearch={closingOnPhone(handleStartDeepResearch)}
+          onOpenApps={closingOnPhone(handleOpenApps)}
+          onOpenCodex={closingOnPhone(handleOpenCodex)}
           projects={projects}
           activeProjectId={activeProjectId}
-          onOpenProject={handleOpenProject}
+          onOpenProject={closingOnPhone(handleOpenProject)}
           onCreateProject={handleCreateProject}
           onRenameProject={handleRenameProject}
           onDeleteProject={handleDeleteProject}

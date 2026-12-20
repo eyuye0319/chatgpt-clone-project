@@ -102,3 +102,11 @@
   font-weight: 400;
   color: var(--text-secondary);
 }
+
+/* Phones: less space at the sides */
+@media (max-width: 768px) {
+  .loadingContainer {
+    padding: 0 12px;
+    gap: 10px;
+  }
+}

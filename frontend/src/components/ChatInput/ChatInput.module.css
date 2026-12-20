@@ -213,3 +213,10 @@ button.listening:hover:not(:disabled) {
   opacity: 0.5;
   cursor: default;
 }
+
+/* Phones: less space around the input box */
+@media (max-width: 768px) {
+  .container {
+    padding: 12px;
+  }
+}

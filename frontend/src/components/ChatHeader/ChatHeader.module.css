@@ -158,3 +158,10 @@
 .shareBtn:hover {
   background-color: var(--bg-hover);
 }
+
+/* Phones: less space at the sides */
+@media (max-width: 768px) {
+  .header {
+    padding: 10px 8px;
+  }
+}
